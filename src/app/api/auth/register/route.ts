@@ -6,7 +6,7 @@ import { cookies } from 'next/headers'
 
 export async function POST(request: NextRequest) {
   try {
-    const { username, password } = await request.json()
+    const { username, password, referringDoctorId } = await request.json()
 
     if (!username || !password) {
       return NextResponse.json(
@@ -52,9 +52,34 @@ export async function POST(request: NextRequest) {
       },
     })
 
+    await prisma.profile.create({
+      data: {
+        userId: user.id,
+        role: 'PATIENT',
+      },
+    })
+
+    // If referred by a doctor, create a Patient record linked to that doctor
+    if (referringDoctorId && typeof referringDoctorId === 'string') {
+      const doctorProfile = await prisma.profile.findUnique({
+        where: { userId: referringDoctorId },
+      })
+      if (doctorProfile && doctorProfile.role === 'DOCTOR') {
+        await prisma.patient.create({
+          data: {
+            doctorId: referringDoctorId,
+            fullName: username,
+            nationalId: '',
+          },
+        })
+      }
+    }
+
+    const role = 'PATIENT'
+
     // Create session
     const expires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
-    const session = await encrypt({ userId: user.id, username: user.username, expires })
+    const session = await encrypt({ userId: user.id, username: user.username, role, expires })
 
     // Save session in cookie
     const cookieStore = await cookies()
@@ -62,7 +87,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       message: 'ثبت‌نام با موفقیت انجام شد',
-      user: { id: user.id, username: user.username },
+      user: { id: user.id, username: user.username, role },
     })
   } catch (error: any) {
     console.error('Registration error:', error)

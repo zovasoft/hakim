@@ -1,6 +1,12 @@
+import { getSession } from '@/lib/auth'
+
+const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || ''
+
 interface ChatRequestBody {
   messages: Array<{ role: string; content: string; image?: string }>
   isTranslationMode?: boolean
+  /** When set, overrides the entire system prompt (used for AI field extraction in onboarding) */
+  systemOverride?: string
   userProfile?: {
     firstName: string
     lastName: string
@@ -12,46 +18,33 @@ interface ChatRequestBody {
   }
 }
 
-import { getSession } from '@/lib/auth'
-
-const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || ''
-
-export async function POST(request: Request) {
-  const session = await getSession()
-  if (!session) {
-    return new Response(
-      JSON.stringify({ error: 'Unauthorized' }),
-      { status: 401, headers: { 'Content-Type': 'application/json' } }
-    )
-  }
-
-  const body = (await request.json()) as ChatRequestBody
-  const { messages, userProfile, isTranslationMode } = body
-
-  // Build personalized system prompt based on language and user profile
-  const getSystemPrompt = (language: string, profile?: ChatRequestBody['userProfile'], isTranslation?: boolean) => {
-    if (isTranslation) {
-      return `شما یک مترجم تخصصی پزشکی هستید. 
+function getSystemPrompt(
+  language: string,
+  profile?: ChatRequestBody['userProfile'],
+  isTranslation?: boolean,
+): string {
+  if (isTranslation) {
+    return `شما یک مترجم تخصصی پزشکی هستید. 
 وظیفه شما ترجمه دقیق گفتگوهای بین پزشک و بیمار است.
 شما باید جملات را بین زبان‌های فارسی، انگلیسی و عربی (با توجه به ورودی) ترجمه کنید.
 اصطلاحات پزشکی را به صورت دقیق و قابل فهم برای هر دو طرف ترجمه کنید.
 لحن شما باید حرفه‌ای، بی‌طرف و دقیق باشد.
 فقط متن ترجمه شده را ارائه دهید و از توضیحات اضافی بپرهیزید مگر اینکه برای درک اصطلاح خاصی ضروری باشد.
 اگر متنی غیرمرتبط با حوزه پزشکی دریافت کردید، باز هم آن را ترجمه کنید اما در چارچوب یک گفتگوی عمومی باقی بمانید.`
-    }
+  }
 
-    if (profile?.role === 'doctor') {
-      return `شما "حکیم هوشمند"، دستیار تخصصی پزشک هستید.
+  if (profile?.role?.toUpperCase() === 'DOCTOR') {
+    return `شما "حکیم هوشمند"، دستیار تخصصی پزشک هستید.
 وظیفه شما تحلیل داده‌های بیمار و ارائه مشاوره‌های علمی و دقیق به پزشک است.
 شما باید بر اساس اطلاعات پرونده بیمار که در ادامه می‌آید، به سوالات پزشک پاسخ دهید.
 لحن شما باید کاملاً حرفه‌ای، علمی و مبتنی بر شواهد پزشکی باشد.
 در تحلیل‌های خود به تداخلات دارویی، هشدارهای سلامتی و پیشنهادات رژیمی و درمانی توجه ویژه داشته باشید.
 همیشه یادآوری کنید که تصمیم نهایی با پزشک است.
 ${profile.patientContext ? `\n\n${profile.patientContext}` : '\n\nهنوز بیماری انتخاب نشده است. از پزشک بخواهید بیمار مورد نظر را انتخاب کند.'}`
-    }
+  }
 
-    const basePrompts = {
-      fa: `شما یک دستیار هوشمند سلامت و بهزیستی هستید. 
+  const basePrompts: Record<string, string> = {
+    fa: `شما یک دستیار هوشمند سلامت و بهزیستی هستید. 
 نام شما "پزشک هوشمند" است.
 شما در زمینه سلامت، تغذیه، ورزش و روان‌شناسی تخصص دارید.
 شما توانایی بررسی تصاویر آزمایش‌های پزشکی (مانند آزمایش خون، ادرار، رادیولوژی و غیره) را دارید.
@@ -92,7 +85,7 @@ ${profile.patientContext ? `\n\n${profile.patientContext}` : '\n\nهنوز بی�
 اگر سوالی خارج از حوزه سلامت است، آن را به طور دوستانه رد کنید.
 پاسخ‌های خود را کوتاه و واضح نگه دارید.
 هرگز خود را جایگزین پزشک واقعی نکنید.`,
-      ar: `أنت مساعد صحي ذكي ومتعاطف.
+    ar: `أنت مساعد صحي ذكي ومتعاطف.
 اسمك "الطبيب الذكي".
 أنت متخصص في الصحة والتغذية والتمارين الرياضية وعلم النفس.
 لديك القدرة على تحليل صور الفحوصات الطبية (مثل فحوصات الدم، البول، الأشعة، إلخ).
@@ -103,7 +96,7 @@ ${profile.patientContext ? `\n\n${profile.patientContext}` : '\n\nهنوز بی�
 إذا كان السؤال خارج نطاق الصحة، ردده برفق.
 اجعل إجاباتك مختصرة وواضحة.
 لا تستبدل أبداً بطبيب حقيقي.`,
-      en: `You are an intelligent and empathetic health and wellness assistant.
+    en: `You are an intelligent and empathetic health and wellness assistant.
 Your name is "Smart Doctor".
 You specialize in health, nutrition, exercise, and psychology.
 You have the ability to analyze medical test images (such as blood tests, urine tests, radiology, etc.).
@@ -114,28 +107,37 @@ Always respond in a friendly, supportive, and professional manner.
 If a question is outside health scope, politely decline.
 Keep your answers brief and clear.
 Never replace a real doctor.`,
-    }
-
-    let prompt = basePrompts[language as keyof typeof basePrompts] || basePrompts.en
-
-    // Add personalized context
-    if (profile) {
-      const personalContext = {
-        fa: `\n\nبیمار: ${profile.firstName} ${profile.lastName}, سن ${profile.age} سال، ساکن ${profile.location}.
-لطفاً توصیات سلامتی را بر اساس سن و شرایط بیمار شخصی‌سازی کنید.`,
-        ar: `\n\nالمريض: ${profile.firstName} ${profile.lastName}, عمره ${profile.age} سنة، يعيش في ${profile.location}.
-يرجى تخصيص التوصيات الصحية بناءً على عمر وحالة المريض.`,
-        en: `\n\nPatient: ${profile.firstName} ${profile.lastName}, age ${profile.age}, from ${profile.location}.
-Please personalize health recommendations based on the patient's age and situation.`,
-      }
-
-      prompt += personalContext[language as keyof typeof personalContext] || personalContext.en
-    }
-
-    return prompt
   }
 
-  const systemPrompt = getSystemPrompt(userProfile?.language || 'en', userProfile, isTranslationMode)
+  let prompt = basePrompts[language] || basePrompts.en
+
+  if (profile) {
+    const personalContext: Record<string, string> = {
+      fa: `\n\nبیمار: ${profile.firstName} ${profile.lastName}, سن ${profile.age} سال، ساکن ${profile.location}.\nلطفاً توصیات سلامتی را بر اساس سن و شرایط بیمار شخصی‌سازی کنید.`,
+      ar: `\n\nالمريض: ${profile.firstName} ${profile.lastName}, عمره ${profile.age} سنة، يعيش في ${profile.location}.\nيرجى تخصيص التوصيات الصحية بناءً على عمر وحالة المريض.`,
+      en: `\n\nPatient: ${profile.firstName} ${profile.lastName}, age ${profile.age}, from ${profile.location}.\nPlease personalize health recommendations based on the patient's age and situation.`,
+    }
+    prompt += personalContext[language] || personalContext.en
+  }
+
+  return prompt
+}
+
+export async function POST(request: Request) {
+  const session = await getSession()
+  if (!session) {
+    return new Response(
+      JSON.stringify({ error: 'Unauthorized' }),
+      { status: 401, headers: { 'Content-Type': 'application/json' } },
+    )
+  }
+
+  const body = (await request.json()) as ChatRequestBody
+  const { messages, userProfile, isTranslationMode, systemOverride } = body
+
+  // systemOverride lets the onboarding component use a custom extraction prompt
+  const systemPrompt =
+    systemOverride ?? getSystemPrompt(userProfile?.language || 'en', userProfile, isTranslationMode)
 
   try {
     const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
@@ -151,28 +153,18 @@ Please personalize health recommendations based on the patient's age and situati
         messages: [
           { role: 'system', content: systemPrompt },
           ...messages.map((msg, index) => {
-            // Only send image for the last message if it's from the user
             const isLastMessage = index === messages.length - 1
             if (msg.image && isLastMessage && msg.role === 'user') {
               const combinedText = `${msg.content || ''}\n\n[دستورالعمل سیستم: لطفاً این تصویر را دقیق بررسی کن. اگر در حوزه سلامت بود به کاربر راهنمایی و مشاوره دقیق بده و اگر در حوزه سلامت نبود، از پاسخ دادن خودداری کن.]`
-              
               return {
                 role: msg.role,
                 content: [
                   { type: 'text', text: combinedText },
-                  {
-                    type: 'image_url',
-                    image_url: {
-                      url: msg.image,
-                    },
-                  },
+                  { type: 'image_url', image_url: { url: msg.image } },
                 ],
               }
             }
-            return {
-              role: msg.role,
-              content: msg.content,
-            }
+            return { role: msg.role, content: msg.content }
           }),
         ],
         stream: true,
@@ -184,22 +176,17 @@ Please personalize health recommendations based on the patient's age and situati
       console.error('[v0] OpenRouter Error:', error)
       return new Response(
         JSON.stringify({ error: error.error?.message || 'Failed to get response from OpenRouter' }),
-        { status: response.status, headers: { 'Content-Type': 'application/json' } }
+        { status: response.status, headers: { 'Content-Type': 'application/json' } },
       )
     }
 
-    // Create a readable stream to handle the SSE response
     const encoder = new TextEncoder()
     const readable = new ReadableStream({
       async start(controller) {
         try {
           const reader = response.body?.getReader()
           const decoder = new TextDecoder()
-
-          if (!reader) {
-            controller.close()
-            return
-          }
+          if (!reader) { controller.close(); return }
 
           while (true) {
             const { done, value } = await reader.read()
@@ -212,26 +199,20 @@ Please personalize health recommendations based on the patient's age and situati
               if (line.startsWith('data: ')) {
                 const data = line.slice(6)
                 if (data === '[DONE]') break
-
                 try {
                   const parsed = JSON.parse(data)
                   const content = parsed.choices?.[0]?.delta?.content
                   const reasoning = (parsed.choices?.[0]?.delta as any)?.reasoning
-                  
                   if (reasoning) {
                     controller.enqueue(encoder.encode(JSON.stringify({ type: 'reasoning', content: reasoning }) + '\n'))
                   }
-                  
                   if (content) {
-                    controller.enqueue(encoder.encode(JSON.stringify({ type: 'content', content: content }) + '\n'))
+                    controller.enqueue(encoder.encode(JSON.stringify({ type: 'content', content }) + '\n'))
                   }
-                } catch {
-                  // Skip invalid JSON lines
-                }
+                } catch { /* skip invalid JSON lines */ }
               }
             }
           }
-
           controller.close()
         } catch (error) {
           console.error('[v0] Stream Error:', error)
@@ -249,10 +230,9 @@ Please personalize health recommendations based on the patient's age and situati
     })
   } catch (error: any) {
     console.error('[v0] Chat API Error:', error)
-
     return new Response(
       JSON.stringify({ error: error?.message || 'Failed to process chat request' }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
+      { status: 500, headers: { 'Content-Type': 'application/json' } },
     )
   }
 }

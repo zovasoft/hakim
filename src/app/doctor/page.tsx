@@ -13,12 +13,17 @@ import {
   ShieldCheck,
   Zap,
   Sun,
-  Moon
+  Moon,
+  QrCode,
+  ClipboardCheck,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { useTheme } from 'next-themes'
+import dynamic from 'next/dynamic'
+
+const QrInvite = dynamic(() => import('@/components/qr-invite'), { ssr: false })
 
 export default function HakimDashboard() {
   const { theme, setTheme } = useTheme()
@@ -30,12 +35,14 @@ export default function HakimDashboard() {
   }, [])
   const router = useRouter()
   const [patientCount, setPatientCount] = useState(0)
+  const [inviteToken, setInviteToken] = useState<string | null>(null)
 
   useEffect(() => {
     if (!authLoading && (!user || profile?.role !== 'doctor')) {
       router.push('/')
     }
     loadPatientCount()
+    loadInviteToken()
   }, [user, profile, authLoading, router])
 
   const loadPatientCount = async () => {
@@ -47,6 +54,18 @@ export default function HakimDashboard() {
       }
     } catch (error) {
       console.error('Failed to load patient count:', error)
+    }
+  }
+
+  const loadInviteToken = async () => {
+    try {
+      const res = await fetch('/api/profile')
+      if (res.ok) {
+        const data = await res.json()
+        if (data.inviteToken) setInviteToken(data.inviteToken)
+      }
+    } catch (error) {
+      console.error('Failed to load invite token:', error)
     }
   }
 
@@ -104,6 +123,16 @@ export default function HakimDashboard() {
               <div className="absolute right-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-green-500 rounded-l-full opacity-0 group-hover:opacity-100 transition-opacity" />
               <MessageSquare className="h-5 w-5 stroke-[1.5] text-green-600 dark:text-green-400 group-hover:scale-110 transition-transform duration-300" />
               <span className="hidden md:inline font-bold text-sm">مشاوره هوشمند</span>
+            </Button>
+
+            <Button 
+              variant="ghost" 
+              className="w-full justify-start gap-4 h-14 rounded-2xl text-slate-600 dark:text-slate-400 hover:bg-white dark:hover:bg-white/5 hover:shadow-sm hover:text-green-600 dark:hover:text-green-400 transition-all duration-300 group px-4 relative overflow-hidden"
+              onClick={() => router.push('/doctor/review')}
+            >
+              <div className="absolute right-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-green-500 rounded-l-full opacity-0 group-hover:opacity-100 transition-opacity" />
+              <ClipboardCheck className="h-5 w-5 stroke-[1.5] text-green-600 dark:text-green-400 group-hover:scale-110 transition-transform duration-300" />
+              <span className="hidden md:inline font-bold text-sm">بررسی پیشنهادات</span>
             </Button>
 
             <Button 
@@ -176,6 +205,23 @@ export default function HakimDashboard() {
               </div>
             </div>
           </section>
+
+          {inviteToken && (
+            <section className="rounded-[2rem] border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900/50 p-10 flex flex-col md:flex-row items-center gap-10">
+              <div className="flex flex-col items-center md:items-start gap-3 flex-1 text-center md:text-right">
+                <div className="h-14 w-14 rounded-2xl bg-green-50 dark:bg-green-900/20 text-green-600 flex items-center justify-center">
+                  <QrCode className="h-7 w-7 stroke-[1.5]" />
+                </div>
+                <h2 className="text-2xl font-black text-slate-900 dark:text-white">دعوت بیمار</h2>
+                <p className="text-slate-500 dark:text-slate-400 text-base leading-relaxed max-w-sm">
+                  این کد QR یا لینک اختصاصی را با بیماران خود به اشتراک بگذارید تا مستقیماً به شما متصل شوند.
+                </p>
+              </div>
+              <div className="shrink-0">
+                <QrInvite inviteToken={inviteToken} />
+              </div>
+            </section>
+          )}
 
           <section className="grid grid-cols-1 md:grid-cols-3 gap-8">
             <Card 

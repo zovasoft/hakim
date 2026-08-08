@@ -1,14 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { getSession } from '@/lib/auth'
+import { requireRole } from '@/lib/rbac'
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getSession()
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const authError = await requireRole(session, ['DOCTOR'])
+  if (authError) return authError
   const { id } = await params
 
   const patient = await prisma.patient.findFirst({
-    where: { id, doctorId: session.id },
+    where: { id, doctorId: session!.userId },
     include: { dietPlans: { orderBy: { createdAt: 'desc' } }, surgeryGuides: { orderBy: { createdAt: 'desc' } } },
   })
   if (!patient) return NextResponse.json({ error: 'Not found' }, { status: 404 })
@@ -17,12 +19,13 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getSession()
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const authError = await requireRole(session, ['DOCTOR'])
+  if (authError) return authError
   const { id } = await params
 
   const body = await request.json()
-  const patient = await prisma.patient.updateMany({
-    where: { id, doctorId: session.id },
+  await prisma.patient.updateMany({
+    where: { id, doctorId: session!.userId },
     data: {
       fullName: body.fullName,
       nationalId: body.nationalId,
@@ -51,11 +54,12 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getSession()
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const authError = await requireRole(session, ['DOCTOR'])
+  if (authError) return authError
   const { id } = await params
 
   await prisma.patient.deleteMany({
-    where: { id, doctorId: session.id },
+    where: { id, doctorId: session!.userId },
   })
   return NextResponse.json({ success: true })
 }

@@ -5,7 +5,7 @@ import { useUser } from '@/context/user-context'
 import { ChatMessage } from '@/components/chat-message'
 import { ChatInput } from '@/components/chat-input'
 import { ChatHistory } from '@/components/chat-history'
-import { Onboarding } from '@/components/onboarding'
+import { ConversationalOnboarding } from '@/components/conversational-onboarding'
 import { PatientMedicalForm } from '@/components/patient-medical-form'
 import { SurgeryDietForm } from '@/components/surgery-diet-form'
 import { useToast } from '@/hooks/use-toast'
@@ -377,7 +377,7 @@ export default function ChatPage() {
   }
 
   if (showOnboarding) {
-    return <Onboarding onComplete={() => {
+    return <ConversationalOnboarding onComplete={() => {
       setShowOnboarding(false)
       if (!isMedicalComplete && profile?.role === 'patient') {
         setShowMedicalForm(true)

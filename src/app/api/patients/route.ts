@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { getSession } from '@/lib/auth'
+import { requireRole } from '@/lib/rbac'
 
 export async function GET() {
   const session = await getSession()
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const authError = await requireRole(session, ['DOCTOR'])
+  if (authError) return authError
 
   const patients = await prisma.patient.findMany({
-    where: { doctorId: session.id },
+    where: { doctorId: session!.userId },
     orderBy: { createdAt: 'desc' },
   })
   return NextResponse.json(patients)
@@ -15,12 +17,13 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   const session = await getSession()
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const authError = await requireRole(session, ['DOCTOR'])
+  if (authError) return authError
 
   const body = await request.json()
   const patient = await prisma.patient.create({
     data: {
-      doctorId: session.id,
+      doctorId: session!.userId,
       fullName: body.fullName,
       nationalId: body.nationalId,
       birthDate: body.birthDate,

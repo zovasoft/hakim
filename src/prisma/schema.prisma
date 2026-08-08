@@ -4,7 +4,7 @@ generator client {
 
 datasource db {
   provider = "sqlite"
-  url      = "file:./dev.db"
+  url      = env("DATABASE_URL")
 }
 
 model User {
@@ -28,10 +28,15 @@ model Profile {
   age       Int?
   location  String?
   language  String   @default("fa")
-  role      String   @default("patient")
+  role      String   @default("PATIENT")
   specialization String?
   level          String?
   department     String?
+  inviteToken      String?   @unique
+  isActive         Boolean   @default(true)
+  isSponsored      Boolean   @default(false)
+  sponsorPriority  Int       @default(0)
+  sponsorExpiresAt DateTime?
 
   // Medical fields
   gender          String?
@@ -86,29 +91,35 @@ model Patient {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  dietPlans     DietPlan[]
-  surgeryGuides SurgeryGuide[]
+  dietPlans        DietPlan[]
+  surgeryGuides    SurgeryGuide[]
+  labTests         LabTest[]
+  screeningResults ScreeningResult[]
 }
 
 model DietPlan {
-  id        String   @id @default(cuid())
+  id        String       @id @default(cuid())
   patientId String
-  patient   Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  patient   Patient      @relation(fields: [patientId], references: [id], onDelete: Cascade)
   title     String?
   data      String
-  type      String   @default("postOp")
-  createdAt DateTime @default(now())
+  type      String       @default("postOp")
+  status    ReviewStatus @default(APPROVED)
+  reviewedByDoctorId String?
+  createdAt DateTime     @default(now())
 }
 
 model SurgeryGuide {
-  id          String   @id @default(cuid())
+  id          String       @id @default(cuid())
   patientId   String
-  patient     Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  patient     Patient      @relation(fields: [patientId], references: [id], onDelete: Cascade)
   surgeryType String?
-  preOp       String   @default("[]")
-  postOp      String   @default("[]")
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  preOp       String       @default("[]")
+  postOp      String       @default("[]")
+  status      ReviewStatus @default(APPROVED)
+  reviewedByDoctorId String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
 }
 
 model ChatSession {
@@ -120,4 +131,33 @@ model ChatSession {
   messages  String   @default("[]")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+enum ReviewStatus {
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+}
+
+model LabTest {
+  id                 String       @id @default(cuid())
+  patientId          String
+  patient            Patient      @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  fileUrl            String
+  fileType           String
+  aiAnalysis         String?
+  editedAnalysis     String?
+  status             ReviewStatus @default(PENDING_REVIEW)
+  reviewedByDoctorId String?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+}
+
+model ScreeningResult {
+  id        String   @id @default(cuid())
+  patientId String
+  patient   Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  riskScore Int
+  warnings  String
+  createdAt DateTime @default(now())
 }

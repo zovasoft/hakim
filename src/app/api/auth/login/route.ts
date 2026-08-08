@@ -35,9 +35,12 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    const profile = await prisma.profile.findUnique({ where: { userId: user.id } })
+    const role = profile?.role ?? 'PATIENT'
+
     // Create session
     const expires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
-    const session = await encrypt({ userId: user.id, username: user.username, expires })
+    const session = await encrypt({ userId: user.id, username: user.username, role, expires })
 
     // Save session in cookie
     const cookieStore = await cookies()
@@ -45,7 +48,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       message: 'ورود با موفقیت انجام شد',
-      user: { id: user.id, username: user.username },
+      user: { id: user.id, username: user.username, role },
     })
   } catch (error: any) {
     console.error('Login error:', error)

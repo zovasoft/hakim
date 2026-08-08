@@ -7,7 +7,7 @@ export async function GET() {
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const profile = await prisma.profile.findUnique({
-    where: { userId: session.id },
+    where: { userId: session.userId },
   })
   return NextResponse.json(profile || {})
 }
@@ -17,8 +17,18 @@ export async function PUT(request: NextRequest) {
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const body = await request.json()
+
+  // Generate invite token for doctors if not already set
+  let inviteTokenUpdate: { inviteToken?: string } = {}
+  if (body.role === 'DOCTOR') {
+    const existing = await prisma.profile.findUnique({ where: { userId: session.userId } })
+    if (!existing?.inviteToken) {
+      inviteTokenUpdate = { inviteToken: crypto.randomUUID() }
+    }
+  }
+
   const profile = await prisma.profile.upsert({
-    where: { userId: session.id },
+    where: { userId: session.userId },
     update: {
       firstName: body.firstName,
       lastName: body.lastName,
@@ -30,6 +40,7 @@ export async function PUT(request: NextRequest) {
       specialization: body.specialization,
       level: body.level,
       department: body.department,
+      ...inviteTokenUpdate,
       gender: body.gender,
       weight: body.weight,
       height: body.height,
@@ -43,17 +54,18 @@ export async function PUT(request: NextRequest) {
       activityLevel: body.activityLevel,
     },
     create: {
-      userId: session.id,
+      userId: session.userId,
       firstName: body.firstName,
       lastName: body.lastName,
       phone: body.phone,
       age: body.age ? parseInt(body.age) : undefined,
       location: body.location,
       language: body.language || 'fa',
-      role: body.role || 'patient',
+      role: body.role || 'PATIENT',
       specialization: body.specialization,
       level: body.level,
       department: body.department,
+      ...inviteTokenUpdate,
       gender: body.gender,
       weight: body.weight,
       height: body.height,
