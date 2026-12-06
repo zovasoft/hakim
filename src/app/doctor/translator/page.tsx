@@ -55,7 +55,7 @@ export default function TranslatorPage() {
   const recognitionRef = useRef<any>(null)
 
   useEffect(() => {
-    if (!authLoading && (!user || profile?.role !== 'doctor')) {
+    if (!authLoading && (!user || profile?.role !== 'DOCTOR')) {
       router.push('/')
     }
   }, [user, profile, authLoading, router])
@@ -176,7 +176,7 @@ export default function TranslatorPage() {
     })
   }
 
-  if (authLoading || !user || profile?.role !== 'doctor') {
+  if (authLoading || !user || profile?.role !== 'DOCTOR') {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-green-500"></div>

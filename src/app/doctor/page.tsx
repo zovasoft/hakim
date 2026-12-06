@@ -16,8 +16,10 @@ import {
   Moon,
   QrCode,
   ClipboardCheck,
+  Stethoscope,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { NotificationBell } from '@/components/notification-bell'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { useTheme } from 'next-themes'
@@ -38,7 +40,7 @@ export default function HakimDashboard() {
   const [inviteToken, setInviteToken] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!authLoading && (!user || profile?.role !== 'doctor')) {
+    if (!authLoading && (!user || profile?.role !== 'DOCTOR')) {
       router.push('/')
     }
     loadPatientCount()
@@ -69,7 +71,7 @@ export default function HakimDashboard() {
     }
   }
 
-  if (authLoading || !user || profile?.role !== 'doctor') {
+  if (authLoading || !user || profile?.role !== 'DOCTOR') {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-green-500"></div>
@@ -88,6 +90,10 @@ export default function HakimDashboard() {
               </div>
               <span className="hidden md:block absolute top-3 -left-16 font-nastaliq text-3xl text-slate-900 dark:text-white drop-shadow-sm">حکیم</span>
             </div>
+          </div>
+
+          <div className="mb-4 flex justify-center md:justify-start px-2">
+            <NotificationBell />
           </div>
 
           <nav className="flex-1 space-y-2">
@@ -133,6 +139,16 @@ export default function HakimDashboard() {
               <div className="absolute right-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-green-500 rounded-l-full opacity-0 group-hover:opacity-100 transition-opacity" />
               <ClipboardCheck className="h-5 w-5 stroke-[1.5] text-green-600 dark:text-green-400 group-hover:scale-110 transition-transform duration-300" />
               <span className="hidden md:inline font-bold text-sm">بررسی پیشنهادات</span>
+            </Button>
+
+            <Button 
+              variant="ghost" 
+              className="w-full justify-start gap-4 h-14 rounded-2xl text-slate-600 dark:text-slate-400 hover:bg-white dark:hover:bg-white/5 hover:shadow-sm hover:text-green-600 dark:hover:text-green-400 transition-all duration-300 group px-4 relative overflow-hidden"
+              onClick={() => router.push('/doctor/profile')}
+            >
+              <div className="absolute right-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-green-500 rounded-l-full opacity-0 group-hover:opacity-100 transition-opacity" />
+              <Stethoscope className="h-5 w-5 stroke-[1.5] text-green-600 dark:text-green-400 group-hover:scale-110 transition-transform duration-300" />
+              <span className="hidden md:inline font-bold text-sm">پروفایل و محل‌های کار</span>
             </Button>
 
             <Button 

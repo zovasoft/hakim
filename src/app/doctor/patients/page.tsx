@@ -143,7 +143,7 @@ export default function PatientsPage() {
   })
 
   useEffect(() => {
-    if (!authLoading && (!user || profile?.role !== 'doctor')) {
+    if (!authLoading && (!user || profile?.role !== 'DOCTOR')) {
       router.push('/')
     }
     loadPatients()
@@ -344,7 +344,7 @@ export default function PatientsPage() {
     (p.nationalId || '').includes(searchQuery)
   )
 
-  if (authLoading || !user || profile?.role !== 'doctor') {
+  if (authLoading || !user || profile?.role !== 'DOCTOR') {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-green-500"></div>

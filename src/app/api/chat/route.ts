@@ -1,4 +1,5 @@
 import { getSession } from '@/lib/auth'
+import { isRole } from '@/lib/roles'
 
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || ''
 
@@ -13,7 +14,7 @@ interface ChatRequestBody {
     age: number
     location: string
     language: 'en' | 'fa' | 'ar'
-    role?: 'doctor' | 'patient'
+    role?: 'DOCTOR' | 'PATIENT'
     patientContext?: string
   }
 }
@@ -33,7 +34,7 @@ function getSystemPrompt(
 اگر متنی غیرمرتبط با حوزه پزشکی دریافت کردید، باز هم آن را ترجمه کنید اما در چارچوب یک گفتگوی عمومی باقی بمانید.`
   }
 
-  if (profile?.role?.toUpperCase() === 'DOCTOR') {
+  if (profile && isRole(profile.role, 'DOCTOR')) {
     return `شما "حکیم هوشمند"، دستیار تخصصی پزشک هستید.
 وظیفه شما تحلیل داده‌های بیمار و ارائه مشاوره‌های علمی و دقیق به پزشک است.
 شما باید بر اساس اطلاعات پرونده بیمار که در ادامه می‌آید، به سوالات پزشک پاسخ دهید.
@@ -150,6 +151,7 @@ export async function POST(request: Request) {
       },
       body: JSON.stringify({
         model: 'qwen/qwen3-vl-235b-a22b-thinking',
+        max_tokens: 4096,
         messages: [
           { role: 'system', content: systemPrompt },
           ...messages.map((msg, index) => {

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import bcrypt from 'bcryptjs'
 import prisma from '@/lib/prisma'
 import { encrypt } from '@/lib/auth'
+import { isRole } from '@/lib/roles'
 import { cookies } from 'next/headers'
 
 export async function POST(request: NextRequest) {
@@ -64,14 +65,37 @@ export async function POST(request: NextRequest) {
       const doctorProfile = await prisma.profile.findUnique({
         where: { userId: referringDoctorId },
       })
-      if (doctorProfile && doctorProfile.role === 'DOCTOR') {
-        await prisma.patient.create({
-          data: {
-            doctorId: referringDoctorId,
-            fullName: username,
-            nationalId: '',
-          },
+      if (doctorProfile && isRole(doctorProfile.role, 'DOCTOR')) {
+        const existingPatient = await prisma.patient.findUnique({
+          where: { userId: user.id },
         })
+
+        if (existingPatient) {
+          // Link the doctor to the patient's existing record (multi-doctor support)
+          await prisma.patientDoctor.upsert({
+            where: { patientId_doctorId: { patientId: existingPatient.id, doctorId: referringDoctorId } },
+            create: { patientId: existingPatient.id, doctorId: referringDoctorId },
+            update: {},
+          })
+          if (!existingPatient.doctorId) {
+            await prisma.patient.update({
+              where: { id: existingPatient.id },
+              data: { doctorId: referringDoctorId },
+            })
+          }
+        } else {
+          await prisma.patient.create({
+            data: {
+              userId: user.id,
+              doctorId: referringDoctorId,
+              doctors: {
+                create: { doctorId: referringDoctorId },
+              },
+              fullName: username,
+              nationalId: '',
+            },
+          })
+        }
       }
     }
 

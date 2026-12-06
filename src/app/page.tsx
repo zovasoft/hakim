@@ -54,11 +54,11 @@ export default function ChatPage() {
     if (!authLoading) {
       if (!user) {
         router.push('/login')
-      } else if (profile?.role === 'doctor') {
+      } else if (profile?.role === 'DOCTOR') {
         router.push('/doctor')
       } else if (!isOnboarded) {
         setShowOnboarding(true)
-      } else if (!isMedicalComplete && profile?.role === 'patient') {
+      } else if (!isMedicalComplete && profile?.role === 'PATIENT') {
         setShowMedicalForm(true)
       } else {
         setShowOnboarding(false)
@@ -128,7 +128,7 @@ export default function ChatPage() {
     scrollToBottom()
   }, [messages])
 
-  const createNewSession = async () => {
+  const createNewSession = async (): Promise<string | null> => {
     try {
       const res = await fetch('/api/chat-sessions', {
         method: 'POST',
@@ -147,10 +147,12 @@ export default function ChatPage() {
         setCurrentSessionId(newSession.id)
         setMessages([])
         setHistoryOpen(false)
+        return newSession.id
       }
     } catch (error) {
       console.error('Failed to create session:', error)
     }
+    return null
   }
 
   const loadSession = async (sessionId: string) => {
@@ -202,8 +204,10 @@ export default function ChatPage() {
       return
     }
 
-    if (!currentSessionId) {
-      await createNewSession()
+    let sessionId: string | null = currentSessionId
+    if (!sessionId) {
+      sessionId = await createNewSession()
+      if (!sessionId) return
     }
 
     const newMessages: Message[] = [
@@ -214,9 +218,9 @@ export default function ChatPage() {
     setIsLoading(true)
     setStreamingId('assistant')
 
-    if (messages.length === 0 && currentSessionId) {
+    if (messages.length === 0 && sessionId) {
       updateSessionTitle(
-        currentSessionId,
+        sessionId,
         userMessage.substring(0, 30) + (userMessage.length > 30 ? '...' : '')
       )
     }
@@ -292,12 +296,12 @@ export default function ChatPage() {
         }
       }
 
-      if (currentSessionId) {
+      if (sessionId) {
         const finalMessages = [
           ...newMessages,
           { role: 'assistant' as const, content: assistantMessage, reasoning: reasoningContent },
         ]
-        await fetch(`/api/chat-sessions/${currentSessionId}`, {
+        await fetch(`/api/chat-sessions/${sessionId}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ messages: finalMessages }),
@@ -379,7 +383,7 @@ export default function ChatPage() {
   if (showOnboarding) {
     return <ConversationalOnboarding onComplete={() => {
       setShowOnboarding(false)
-      if (!isMedicalComplete && profile?.role === 'patient') {
+      if (!isMedicalComplete && profile?.role === 'PATIENT') {
         setShowMedicalForm(true)
       }
     }} />
@@ -398,6 +402,7 @@ export default function ChatPage() {
         onNewChat={createNewSession}
         onDeleteSession={deleteSession}
         currentSessionId={currentSessionId}
+        userName={profile ? `${profile.firstName} ${profile.lastName}`.trim() : (user?.username || '')}
       />
 
       <SurgeryDietForm 
@@ -433,7 +438,7 @@ export default function ChatPage() {
           </h1>
 
           <div className="flex items-center gap-2">
-            {user && profile?.role === 'patient' && (
+            {user && profile?.role === 'PATIENT' && (
               <button
                 onClick={() => router.push('/profile')}
                 className="p-2 hover:bg-slate-100 dark:hover:bg-[#1a1a1a] rounded-lg transition-colors text-gray-400 hover:text-emerald-500"

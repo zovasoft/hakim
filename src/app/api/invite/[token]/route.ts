@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
+import { isRole } from '@/lib/roles'
 
 export async function GET(
   _request: NextRequest,
@@ -13,7 +14,7 @@ export async function GET(
       include: { user: { select: { id: true } } },
     })
 
-    if (!profile || profile.role !== 'DOCTOR') {
+    if (!profile || !isRole(profile.role, 'DOCTOR')) {
       return NextResponse.json({ error: 'Invalid invite token' }, { status: 404 })
     }
 

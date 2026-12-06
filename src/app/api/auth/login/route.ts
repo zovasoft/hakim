@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import bcrypt from 'bcryptjs'
 import prisma from '@/lib/prisma'
 import { encrypt } from '@/lib/auth'
+import { normalizeRole } from '@/lib/roles'
 import { cookies } from 'next/headers'
 
 export async function POST(request: NextRequest) {
@@ -36,7 +37,7 @@ export async function POST(request: NextRequest) {
     }
 
     const profile = await prisma.profile.findUnique({ where: { userId: user.id } })
-    const role = profile?.role ?? 'PATIENT'
+    const role = normalizeRole(profile?.role) ?? 'PATIENT'
 
     // Create session
     const expires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)

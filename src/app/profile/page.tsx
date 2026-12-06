@@ -78,7 +78,7 @@ export default function ProfilePage() {
           <h1 className="text-3xl font-extrabold text-slate-900 dark:text-white mb-1">
             {profile?.firstName} {profile?.lastName}
           </h1>
-          <p className="text-slate-500 dark:text-gray-400 font-medium">{profile?.role === 'doctor' ? 'پزشک' : 'بیمار'}</p>
+          <p className="text-slate-500 dark:text-gray-400 font-medium">{profile?.role === 'DOCTOR' ? 'پزشک' : 'بیمار'}</p>
         </div>
 
         {/* Info Cards */}

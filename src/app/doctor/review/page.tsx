@@ -21,9 +21,11 @@ import {
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { useTheme } from 'next-themes'
+import { LabTrends } from '@/components/lab-trends'
 
 interface LabTest {
   id: string
+  patientId: string
   fileType: string
   aiAnalysis: string | null
   editedAnalysis: string | null
@@ -41,13 +43,15 @@ export default function ReviewPage() {
   const [labTests, setLabTests] = useState<LabTest[]>([])
   const [loading, setLoading] = useState(true)
   const [selectedTest, setSelectedTest] = useState<LabTest | null>(null)
+  const [patientTests, setPatientTests] = useState<LabTest[]>([])
+  const [trendsLoading, setTrendsLoading] = useState(false)
   const [editedText, setEditedText] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => { setMounted(true) }, [])
 
   useEffect(() => {
-    if (!authLoading && (!user || profile?.role !== 'doctor')) {
+    if (!authLoading && (!user || profile?.role !== 'DOCTOR')) {
       router.push('/')
     }
   }, [user, profile, authLoading, router])
@@ -67,12 +71,20 @@ export default function ReviewPage() {
   }, [])
 
   useEffect(() => {
-    if (user && profile?.role === 'doctor') loadPendingTests()
+    if (user && profile?.role === 'DOCTOR') loadPendingTests()
   }, [user, profile, loadPendingTests])
 
   const openModal = (test: LabTest) => {
     setSelectedTest(test)
     setEditedText(test.aiAnalysis ?? '')
+    setPatientTests([])
+    setTrendsLoading(true)
+    // Load all of this patient's tests so the trend panel can group them
+    fetch(`/api/lab-tests?patientId=${test.patientId}`)
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data: LabTest[]) => setPatientTests(data))
+      .catch(() => {})
+      .finally(() => setTrendsLoading(false))
   }
 
   const closeModal = () => {
@@ -110,7 +122,7 @@ export default function ReviewPage() {
       day: 'numeric',
     })
 
-  if (authLoading || !user || profile?.role !== 'doctor') {
+  if (authLoading || !user || profile?.role !== 'DOCTOR') {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-green-500" />
@@ -257,7 +269,7 @@ export default function ReviewPage() {
               </button>
             </div>
 
-            <div className="flex-1 overflow-auto p-6">
+            <div className="flex-1 overflow-auto p-6 space-y-6">
               <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">
                 تحلیل هوش مصنوعی (قابل ویرایش)
               </label>
@@ -267,6 +279,15 @@ export default function ReviewPage() {
                 rows={12}
                 className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm p-4 leading-relaxed resize-none focus:outline-none focus:ring-2 focus:ring-green-500/50"
               />
+
+              {/* Lab test trends for this patient */}
+              <div className="pt-2">
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-sm font-black text-slate-900 dark:text-white">روند تغییرات این بیمار</h3>
+                  {trendsLoading && <div className="h-4 w-4 animate-spin rounded-full border-t-2 border-b-2 border-green-500" />}
+                </div>
+                {!trendsLoading && <LabTrends tests={patientTests} />}
+              </div>
             </div>
 
             <div className="flex gap-3 p-6 border-t border-slate-100 dark:border-slate-800">

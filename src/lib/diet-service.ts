@@ -65,7 +65,7 @@ export async function generateDietPlanAI(formData: any): Promise<{ preOp: DietPh
           age: parseInt(formData.age) || 30,
           location: 'Iran',
           language: 'fa',
-          role: 'doctor' // Use doctor role for more clinical analysis
+          role: 'DOCTOR' // Use doctor role for more clinical analysis
         }
       }),
     })

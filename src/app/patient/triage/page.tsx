@@ -23,12 +23,12 @@ export default function PatientTriagePage() {
   useEffect(() => { setMounted(true) }, [])
 
   useEffect(() => {
-    if (!authLoading && (!user || profile?.role !== 'patient')) {
+    if (!authLoading && (!user || profile?.role !== 'PATIENT')) {
       router.push('/')
     }
   }, [user, profile, authLoading, router])
 
-  if (authLoading || !user || profile?.role !== 'patient') {
+  if (authLoading || !user || profile?.role !== 'PATIENT') {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-green-500" />

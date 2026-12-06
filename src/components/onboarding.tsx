@@ -14,7 +14,7 @@ interface OnboardingData {
   age: string
   location: string
   language: Language
-  role: 'doctor' | 'patient' | 'caregiver'
+  role: 'DOCTOR' | 'PATIENT'
   specialization: string
   level: 'specialist' | 'subspecialist' | 'general'
   department: string
@@ -35,7 +35,7 @@ export function Onboarding({ onComplete }: OnboardingProps) {
     age: '',
     location: '',
     language: 'en',
-    role: 'patient',
+    role: 'PATIENT',
     specialization: '',
     level: 'specialist',
     department: '',
@@ -72,7 +72,7 @@ export function Onboarding({ onComplete }: OnboardingProps) {
     { key: 'location', title: 'onboarding.step4Title', subtitle: 'onboarding.step4Subtitle' },
   ]
 
-  const steps = data.role === 'doctor' 
+  const steps = data.role === 'DOCTOR' 
     ? [...baseSteps, ...doctorSteps, ...finalSteps]
     : [...baseSteps, ...finalSteps]
 
@@ -143,7 +143,7 @@ export function Onboarding({ onComplete }: OnboardingProps) {
     }
   }
 
-  const handleRoleSelect = (role: 'doctor' | 'patient') => {
+  const handleRoleSelect = (role: 'DOCTOR' | 'PATIENT') => {
     setData(prev => ({ ...prev, role }))
     if (errors.role) {
       setErrors(prev => ({ ...prev, role: '' }))
@@ -273,9 +273,9 @@ export function Onboarding({ onComplete }: OnboardingProps) {
                 /* Role Selection */
                 <div className="grid grid-cols-1 gap-4">
                   {[
-                    { id: 'patient', icon: User, label: 'onboarding.patient', disabled: false },
-                    { id: 'doctor', icon: Stethoscope, label: 'onboarding.doctor', disabled: false },
-                    { id: 'caregiver', icon: Users, label: 'onboarding.caregiver', disabled: true }
+                    { id: 'PATIENT', icon: User, label: 'onboarding.patient', disabled: false },
+                    { id: 'DOCTOR', icon: Stethoscope, label: 'onboarding.doctor', disabled: false },
+                    { id: 'CAREGIVER', icon: Users, label: 'onboarding.caregiver', disabled: true }
                   ].map((roleItem) => (
                     <button
                       key={roleItem.id}

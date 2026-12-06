@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { getSession } from '@/lib/auth'
 import { requireRole } from '@/lib/rbac'
+import { patientManagedBy } from '@/lib/patient-access'
 
 export async function GET() {
   const session = await getSession()
@@ -9,7 +10,7 @@ export async function GET() {
   if (authError) return authError
 
   const patients = await prisma.patient.findMany({
-    where: { doctorId: session!.userId },
+    where: patientManagedBy(session!.userId),
     orderBy: { createdAt: 'desc' },
   })
   return NextResponse.json(patients)
@@ -24,6 +25,9 @@ export async function POST(request: NextRequest) {
   const patient = await prisma.patient.create({
     data: {
       doctorId: session!.userId,
+      doctors: {
+        create: { doctorId: session!.userId },
+      },
       fullName: body.fullName,
       nationalId: body.nationalId,
       birthDate: body.birthDate,

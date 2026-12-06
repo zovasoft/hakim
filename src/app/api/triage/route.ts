@@ -20,6 +20,7 @@ async function extractSymptomTags(symptoms: string): Promise<string[]> {
     },
     body: JSON.stringify({
       model: 'qwen/qwen3-vl-235b-a22b-thinking',
+      max_tokens: 512,
       messages: [
         {
           role: 'system',
@@ -112,6 +113,14 @@ export async function POST(request: NextRequest) {
       isSponsored: true,
       sponsorPriority: true,
       sponsorExpiresAt: true,
+      user: {
+        select: {
+          locations: {
+            select: { id: true, clinicName: true, address: true, workingHours: true },
+            orderBy: { createdAt: 'asc' },
+          },
+        },
+      },
     },
   })
 
@@ -139,6 +148,12 @@ export async function POST(request: NextRequest) {
       department: doc.department,
       location: doc.location,
       sponsored: isActiveSponsorship,
+      locations: doc.user.locations.map((l) => ({
+        id: l.id,
+        clinicName: l.clinicName,
+        address: l.address,
+        workingHours: l.workingHours,
+      })),
     }
   })
 

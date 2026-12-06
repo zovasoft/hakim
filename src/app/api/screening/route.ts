@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSession } from '@/lib/auth'
 import { requireRole } from '@/lib/rbac'
+import { isRole } from '@/lib/roles'
+import { getPatientForUser } from '@/lib/patient-access'
 import prisma from '@/lib/prisma'
 import { calculateRiskScore, type ScreeningAnswers } from '@/lib/screening-rules'
 
@@ -29,6 +31,14 @@ export async function POST(request: NextRequest) {
 
   if (!patientId || typeof patientId !== 'string') {
     return NextResponse.json({ error: 'patientId is required' }, { status: 400 })
+  }
+
+  // Patients can only run the screening on their own record
+  if (isRole(session!.role, 'PATIENT')) {
+    const ownPatient = await getPatientForUser(session!.userId)
+    if (!ownPatient || patientId !== ownPatient.id) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
   }
 
   // Verify patient exists

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { getSession } from '@/lib/auth'
 import { requireRole } from '@/lib/rbac'
+import { isRole } from '@/lib/roles'
 
 // PUT /api/admin/doctors/[id] — toggle isActive for a doctor profile
 export async function PUT(
@@ -22,7 +23,7 @@ export async function PUT(
     }
 
     const profile = await prisma.profile.findUnique({ where: { id } })
-    if (!profile || profile.role !== 'DOCTOR') {
+    if (!profile || !isRole(profile.role, 'DOCTOR')) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 })
     }
 

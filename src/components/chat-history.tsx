@@ -17,6 +17,7 @@ interface ChatHistoryProps {
   onNewChat: () => void
   onDeleteSession: (sessionId: string) => void
   currentSessionId?: string
+  userName?: string
 }
 
 export function ChatHistory({
@@ -26,6 +27,7 @@ export function ChatHistory({
   onNewChat,
   onDeleteSession,
   currentSessionId,
+  userName = '',
 }: ChatHistoryProps) {
   const [hoveredId, setHoveredId] = useState<string | null>(null)
 
@@ -128,10 +130,10 @@ export function ChatHistory({
       <div className="p-4 border-t border-slate-200 dark:border-[#1a1a1a] mt-auto">
         <div className="flex items-center justify-between group cursor-pointer p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-[#0a0a0a] transition-colors">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-green-500 to-green-800 flex items-center justify-center text-black text-xs font-bold">
-              S
+            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-green-500 to-green-800 flex items-center justify-center text-white text-xs font-bold">
+              {userName.trim().charAt(0) || '؟'}
             </div>
-            <span className="text-sm font-medium text-slate-600 dark:text-gray-400 group-hover:text-green-500 transition-colors">سهراب</span>
+            <span className="text-sm font-medium text-slate-600 dark:text-gray-400 group-hover:text-green-500 transition-colors">{userName.trim() || 'کاربر'}</span>
           </div>
           <MoreHorizontal className="w-4 h-4 text-slate-400 dark:text-gray-600" />
         </div>

@@ -15,6 +15,10 @@ model User {
   updatedAt DateTime @updatedAt
   profile   Profile?
   patients  Patient[] @relation("DoctorPatients")
+  patientLinks PatientDoctor[] @relation("PatientDoctorLinks")
+  patientAccount Patient? @relation("PatientAccount")
+  locations   DoctorLocation[] @relation("DoctorLocations")
+  notifications Notification[]
   chatSessions ChatSession[]
 }
 
@@ -60,6 +64,15 @@ model Patient {
   doctorId  String?
   doctor    User?    @relation("DoctorPatients", fields: [doctorId], references: [id], onDelete: SetNull)
 
+  // The patient's own account (set when they register via invite link).
+  // Lets patient-facing endpoints resolve their own record from the session.
+  userId String? @unique
+  user   User?   @relation("PatientAccount", fields: [userId], references: [id], onDelete: SetNull)
+
+  // Additional doctors who can also manage this patient (Many-to-Many).
+  // doctorId above remains the primary/creator doctor for backward compatibility.
+  doctors   PatientDoctor[] @relation("PatientDoctorLinks")
+
   fullName      String
   nationalId    String
   birthDate     String?
@@ -97,6 +110,17 @@ model Patient {
   screeningResults ScreeningResult[]
 }
 
+model PatientDoctor {
+  patientId  String
+  doctorId   String
+  patient    Patient  @relation("PatientDoctorLinks", fields: [patientId], references: [id], onDelete: Cascade)
+  doctor     User     @relation("PatientDoctorLinks", fields: [doctorId], references: [id], onDelete: Cascade)
+  assignedAt DateTime @default(now())
+
+  @@id([patientId, doctorId])
+  @@index([doctorId])
+}
+
 model DietPlan {
   id        String       @id @default(cuid())
   patientId String
@@ -122,6 +146,20 @@ model SurgeryGuide {
   updatedAt   DateTime     @updatedAt
 }
 
+model DoctorLocation {
+  id           String   @id @default(cuid())
+  doctorId     String
+  doctor       User     @relation("DoctorLocations", fields: [doctorId], references: [id], onDelete: Cascade)
+  clinicName   String
+  address      String
+  workingHours String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([doctorId])
+}
+
 model ChatSession {
   id        String   @id @default(cuid())
   userId    String?
@@ -131,6 +169,31 @@ model ChatSession {
   messages  String   @default("[]")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  type      String   @default("GENERAL") // e.g. SURGERY_GUIDE, DIET_PLAN, LAB_REVIEW, REMINDER
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, read])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  action      String   // e.g. TASK_TOGGLED, SURGERY_GUIDE_CREATED, DIET_PLAN_CREATED
+  performedBy String   // userId
+  patientId   String?
+  details     String?  // JSON string or summary
+  createdAt   DateTime @default(now())
+
+  @@index([patientId])
+  @@index([performedBy])
 }
 
 enum ReviewStatus {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { getSession } from '@/lib/auth'
+import { isRole, normalizeRole } from '@/lib/roles'
 
 export async function GET() {
   const session = await getSession()
@@ -18,9 +19,12 @@ export async function PUT(request: NextRequest) {
 
   const body = await request.json()
 
+  // Normalize role to canonical UPPERCASE (PATIENT | DOCTOR | ADMIN)
+  const role = normalizeRole(body.role) ?? 'PATIENT'
+
   // Generate invite token for doctors if not already set
   let inviteTokenUpdate: { inviteToken?: string } = {}
-  if (body.role === 'DOCTOR') {
+  if (role === 'DOCTOR') {
     const existing = await prisma.profile.findUnique({ where: { userId: session.userId } })
     if (!existing?.inviteToken) {
       inviteTokenUpdate = { inviteToken: crypto.randomUUID() }
@@ -36,7 +40,7 @@ export async function PUT(request: NextRequest) {
       age: body.age ? parseInt(body.age) : undefined,
       location: body.location,
       language: body.language,
-      role: body.role,
+      role,
       specialization: body.specialization,
       level: body.level,
       department: body.department,
@@ -61,7 +65,7 @@ export async function PUT(request: NextRequest) {
       age: body.age ? parseInt(body.age) : undefined,
       location: body.location,
       language: body.language || 'fa',
-      role: body.role || 'PATIENT',
+      role,
       specialization: body.specialization,
       level: body.level,
       department: body.department,

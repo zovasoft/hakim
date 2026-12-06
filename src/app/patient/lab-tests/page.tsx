@@ -9,6 +9,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { useTheme } from 'next-themes'
 import { LabTestUpload, type LabTestResult } from '@/components/lab-test-upload'
+import { LabTrends } from '@/components/lab-trends'
 
 export default function PatientLabTestsPage() {
   const { theme, setTheme } = useTheme()
@@ -16,8 +17,9 @@ export default function PatientLabTestsPage() {
   const { user, profile, logout, authLoading } = useUser()
   const router = useRouter()
   const searchParams = useSearchParams()
-  const patientId = searchParams.get('patientId') ?? ''
+  const queryPatientId = searchParams.get('patientId') ?? ''
 
+  const [patientId, setPatientId] = useState(queryPatientId)
   const [results, setResults] = useState<LabTestResult[]>([])
   const [loading, setLoading] = useState(true)
   const [expandedId, setExpandedId] = useState<string | null>(null)
@@ -25,10 +27,27 @@ export default function PatientLabTestsPage() {
   useEffect(() => { setMounted(true) }, [])
 
   useEffect(() => {
-    if (!authLoading && (!user || profile?.role !== 'patient')) {
+    if (!authLoading && (!user || profile?.role !== 'PATIENT')) {
       router.push('/')
     }
   }, [user, profile, authLoading, router])
+
+  // Resolve the patient's own record from the session when no patientId is given
+  useEffect(() => {
+    if (authLoading || !user || profile?.role !== 'PATIENT') return
+    if (patientId) return
+    ;(async () => {
+      try {
+        const res = await fetch('/api/patient/me')
+        if (res.ok) {
+          const data = await res.json()
+          if (data.patient?.id) setPatientId(data.patient.id)
+        }
+      } catch (err) {
+        console.error('Failed to resolve patient:', err)
+      }
+    })()
+  }, [user, profile, authLoading, patientId])
 
   useEffect(() => {
     if (!patientId) return
@@ -55,7 +74,7 @@ export default function PatientLabTestsPage() {
     fetchResults()
   }
 
-  if (authLoading || !user || profile?.role !== 'patient') {
+  if (authLoading || !user || profile?.role !== 'PATIENT') {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-green-500" />
@@ -212,6 +231,9 @@ export default function PatientLabTestsPage() {
               ))
             )}
           </div>
+
+          {/* Lab test trends */}
+          {results.length > 0 && <LabTrends tests={results} />}
         </div>
       </main>
     </div>

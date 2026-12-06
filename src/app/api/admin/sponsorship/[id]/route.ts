@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { getSession } from '@/lib/auth'
 import { requireRole } from '@/lib/rbac'
+import { isRole } from '@/lib/roles'
 
 /**
  * PUT /api/admin/sponsorship/[id]
@@ -45,7 +46,7 @@ export async function PUT(
     where: { id },
     select: { id: true, role: true },
   })
-  if (!existing || existing.role !== 'DOCTOR') {
+  if (!existing || !isRole(existing.role, 'DOCTOR')) {
     return NextResponse.json({ error: 'Doctor profile not found' }, { status: 404 })
   }
 

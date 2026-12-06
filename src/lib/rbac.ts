@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
+import { normalizeRole, type Role } from '@/lib/roles'
 
-export type Role = 'PATIENT' | 'DOCTOR' | 'ADMIN'
+export type { Role } from '@/lib/roles'
 
 export type Session = {
   userId: string
@@ -22,7 +23,8 @@ export async function requireRole(session: Session, allowedRoles: Role[]): Promi
   if (!session) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
-  if (!session.role || !allowedRoles.includes(session.role as Role)) {
+  const role = normalizeRole(session.role)
+  if (!role || !allowedRoles.includes(role)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
   // Check that the account is active

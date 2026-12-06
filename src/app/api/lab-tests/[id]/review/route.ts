@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { getSession } from '@/lib/auth'
 import { requireRole } from '@/lib/rbac'
+import { patientManagedBy } from '@/lib/patient-access'
+import { createNotification } from '@/lib/notifications'
 
 interface ReviewBody {
   action: 'approve' | 'reject'
@@ -28,7 +30,7 @@ export async function PUT(
   const labTest = await prisma.labTest.findFirst({
     where: {
       id,
-      patient: { doctorId: session!.userId },
+      patient: patientManagedBy(session!.userId),
     },
   })
 
@@ -44,6 +46,23 @@ export async function PUT(
       reviewedByDoctorId: session!.userId,
     },
   })
+
+  // Notify the patient that their lab result was reviewed
+  const patient = await prisma.patient.findUnique({
+    where: { id: labTest.patientId },
+    select: { userId: true },
+  })
+  if (patient?.userId) {
+    await createNotification({
+      userId: patient.userId,
+      title: body.action === 'approve' ? 'نتیجه آزمایش تأیید شد' : 'نتیجه آزمایش رد شد',
+      message:
+        body.action === 'approve'
+          ? 'پزشک نتیجه آزمایش شما را بررسی و تأیید کرد. برای مشاهده به بخش آزمایش‌ها مراجعه کنید.'
+          : 'پزشک نتیجه آزمایش شما را بررسی کرد و درخواست اصلاح دارد.',
+      type: 'LAB_REVIEW',
+    })
+  }
 
   return NextResponse.json({
     id: updated.id,

@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react'
 import type { Language } from '@/lib/i18n'
+import type { Role } from '@/lib/roles'
 
 export interface AuthUser {
   id: string
@@ -15,7 +16,7 @@ export interface UserProfile {
   age: number
   location: string
   language: Language
-  role: 'doctor' | 'patient' | 'caregiver'
+  role: Role
   specialization?: string
   level?: 'specialist' | 'subspecialist' | 'general'
   department?: string

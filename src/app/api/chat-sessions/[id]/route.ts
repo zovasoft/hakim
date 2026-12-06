@@ -8,7 +8,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const { id } = await params
 
   const chat = await prisma.chatSession.findFirst({
-    where: { id, userId: session.id },
+    where: { id, userId: session.userId },
   })
   if (!chat) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   return NextResponse.json(chat)
@@ -21,7 +21,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
   const body = await request.json()
   const chat = await prisma.chatSession.updateMany({
-    where: { id, userId: session.id },
+    where: { id, userId: session.userId },
     data: {
       title: body.title,
       messages: body.messages ? JSON.stringify(body.messages) : undefined,
@@ -36,7 +36,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   const { id } = await params
 
   await prisma.chatSession.deleteMany({
-    where: { id, userId: session.id },
+    where: { id, userId: session.userId },
   })
   return NextResponse.json({ success: true })
 }

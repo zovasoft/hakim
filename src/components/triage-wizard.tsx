@@ -1,10 +1,12 @@
 'use client'
 
 import { useState } from 'react'
-import { Stethoscope, Search, ChevronLeft, Star, MapPin, Building2, Loader2 } from 'lucide-react'
+import { Stethoscope, Search, ChevronLeft, Star, MapPin, Building2, Loader2, UserPlus, CheckCircle2, Clock } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
+import { useUser } from '@/context/user-context'
+import { useToast } from '@/hooks/use-toast'
 
 // Common symptom shortcuts for quick selection (Requirement 8.3)
 const COMMON_SYMPTOMS = [
@@ -37,6 +39,13 @@ const SPECIALTY_LABELS: Record<string, string> = {
   general: 'پزشک عمومی',
 }
 
+interface DoctorLocation {
+  id: string
+  clinicName: string
+  address: string
+  workingHours: string | null
+}
+
 interface Doctor {
   id: string
   userId: string
@@ -46,6 +55,7 @@ interface Doctor {
   department: string | null
   location: string | null
   sponsored: boolean
+  locations?: DoctorLocation[]
 }
 
 interface TriageResult {
@@ -57,11 +67,17 @@ interface TriageResult {
 type Step = 'input' | 'loading' | 'results'
 
 export function TriageWizard() {
+  const { user, profile } = useUser()
+  const { toast } = useToast()
   const [step, setStep] = useState<Step>('input')
   const [freeText, setFreeText] = useState('')
   const [selectedSymptoms, setSelectedSymptoms] = useState<string[]>([])
   const [result, setResult] = useState<TriageResult | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [connecting, setConnecting] = useState<string | null>(null)
+  const [connectedDoctors, setConnectedDoctors] = useState<Set<string>>(new Set())
+
+  const isPatient = profile?.role === 'PATIENT'
 
   const toggleSymptom = (value: string) => {
     setSelectedSymptoms(prev =>
@@ -112,6 +128,33 @@ export function TriageWizard() {
     setSelectedSymptoms([])
     setResult(null)
     setError(null)
+  }
+
+  // POST to /api/patients/connect to add a row in the PatientDoctor junction
+  const handleConnect = async (doctorUserId: string) => {
+    setConnecting(doctorUserId)
+    try {
+      const res = await fetch('/api/patients/connect', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ doctorUserId }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        toast({
+          variant: 'destructive',
+          title: 'خطا در اتصال',
+          description: data.error || 'اتصال به پزشک ممکن نشد.',
+        })
+        return
+      }
+      setConnectedDoctors((prev) => new Set(prev).add(doctorUserId))
+      toast({ title: 'اتصال برقرار شد', description: 'این پزشک به پرونده شما اضافه شد.' })
+    } catch {
+      toast({ variant: 'destructive', title: 'خطا', description: 'ارتباط با سرور برقرار نشد.' })
+    } finally {
+      setConnecting(null)
+    }
   }
 
   if (step === 'loading') {
@@ -172,55 +215,108 @@ export function TriageWizard() {
             </div>
           ) : (
             <div className="space-y-3">
-              {result.doctors.map(doctor => (
-                <Card
-                  key={doctor.id}
-                  className="rounded-2xl border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900/50 shadow-none overflow-hidden hover:border-green-200 dark:hover:border-green-900/50 transition-all duration-300"
-                >
-                  <CardContent className="p-5">
-                    <div className="flex items-center justify-between gap-4">
-                      <div className="flex items-center gap-4">
-                        <div className="h-12 w-12 rounded-xl bg-green-50 dark:bg-green-900/20 flex items-center justify-center text-green-600 font-bold text-lg shrink-0">
-                          {doctor.lastName?.[0] ?? 'د'}
-                        </div>
-                        <div className="space-y-1 min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <p className="font-black text-slate-900 dark:text-white text-base">
-                              دکتر {doctor.firstName} {doctor.lastName}
-                            </p>
-                            {/* Sponsored badge — Requirement 8.5 */}
-                            {doctor.sponsored && (
-                              <Badge className="bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 border-none rounded-full text-xs gap-1 px-2">
-                                <Star className="h-3 w-3 fill-current" />
-                                ویژه
-                              </Badge>
-                            )}
+              {result.doctors.map(doctor => {
+                const isConnected = connectedDoctors.has(doctor.userId)
+                return (
+                  <Card
+                    key={doctor.id}
+                    className="rounded-2xl border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900/50 shadow-none overflow-hidden hover:border-green-200 dark:hover:border-green-900/50 transition-all duration-300"
+                  >
+                    <CardContent className="p-5">
+                      <div className="flex items-center justify-between gap-4">
+                        <div className="flex items-center gap-4">
+                          <div className="h-12 w-12 rounded-xl bg-green-50 dark:bg-green-900/20 flex items-center justify-center text-green-600 font-bold text-lg shrink-0">
+                            {doctor.lastName?.[0] ?? 'د'}
                           </div>
-                          <div className="flex items-center gap-3 flex-wrap text-xs text-slate-500 dark:text-slate-400">
-                            {doctor.specialization && (
-                              <span className="font-medium text-green-600 dark:text-green-400">
-                                {SPECIALTY_LABELS[doctor.specialization] ?? doctor.specialization}
-                              </span>
-                            )}
-                            {doctor.department && (
-                              <span className="flex items-center gap-1">
-                                <Building2 className="h-3 w-3" />
-                                {doctor.department}
-                              </span>
-                            )}
-                            {doctor.location && (
-                              <span className="flex items-center gap-1">
-                                <MapPin className="h-3 w-3" />
-                                {doctor.location}
-                              </span>
-                            )}
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <p className="font-black text-slate-900 dark:text-white text-base">
+                                دکتر {doctor.firstName} {doctor.lastName}
+                              </p>
+                              {/* Sponsored badge — Requirement 8.5 */}
+                              {doctor.sponsored && (
+                                <Badge className="bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 border-none rounded-full text-xs gap-1 px-2">
+                                  <Star className="h-3 w-3 fill-current" />
+                                  ویژه
+                                </Badge>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-3 flex-wrap text-xs text-slate-500 dark:text-slate-400">
+                              {doctor.specialization && (
+                                <span className="font-medium text-green-600 dark:text-green-400">
+                                  {SPECIALTY_LABELS[doctor.specialization] ?? doctor.specialization}
+                                </span>
+                              )}
+                              {doctor.department && (
+                                <span className="flex items-center gap-1">
+                                  <Building2 className="h-3 w-3" />
+                                  {doctor.department}
+                                </span>
+                              )}
+                              {doctor.location && (
+                                <span className="flex items-center gap-1">
+                                  <MapPin className="h-3 w-3" />
+                                  {doctor.location}
+                                </span>
+                              )}
+                            </div>
                           </div>
                         </div>
+
+                        {isPatient && (
+                          <Button
+                            onClick={() => handleConnect(doctor.userId)}
+                            disabled={connecting === doctor.userId || isConnected}
+                            className={`shrink-0 rounded-xl px-4 h-11 text-sm font-bold gap-2 transition-all ${
+                              isConnected
+                                ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 cursor-default'
+                                : 'bg-green-600 hover:bg-green-700 text-white shadow-lg shadow-green-500/20'
+                            }`}
+                          >
+                            {isConnected ? (
+                              <>
+                                <CheckCircle2 className="h-4 w-4" />
+                                متصل شد
+                              </>
+                            ) : connecting === doctor.userId ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <>
+                                <UserPlus className="h-4 w-4" />
+                                اتصال به پزشک
+                              </>
+                            )}
+                          </Button>
+                        )}
                       </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
+
+                      {/* Locations */}
+                      {doctor.locations && doctor.locations.length > 0 && (
+                        <div className="mt-4 space-y-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                          {doctor.locations.map(loc => (
+                            <div key={loc.id} className="flex items-start gap-2 text-sm text-slate-600 dark:text-slate-300">
+                              <Building2 className="h-4 w-4 mt-0.5 shrink-0 text-green-500" />
+                              <div className="space-y-0.5">
+                                <p className="font-bold">{loc.clinicName}</p>
+                                <div className="flex items-start gap-1 text-xs text-slate-500 dark:text-slate-400">
+                                  <MapPin className="h-3 w-3 mt-0.5 shrink-0" />
+                                  <span>{loc.address}</span>
+                                </div>
+                                {loc.workingHours && (
+                                  <div className="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
+                                    <Clock className="h-3 w-3 shrink-0" />
+                                    <span>{loc.workingHours}</span>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                )
+              })}
             </div>
           )}
         </div>

@@ -21,7 +21,7 @@ interface OnboardingData {
   age: string
   location: string
   language: Language
-  role: 'doctor' | 'patient'
+  role: 'DOCTOR' | 'PATIENT'
   specialization: string
   level: 'specialist' | 'subspecialist' | 'general'
   department: string
@@ -91,7 +91,7 @@ export function ConversationalOnboarding({
     age: '',
     location: '',
     language: 'en',
-    role: 'patient',
+    role: 'PATIENT',
     specialization: '',
     level: 'specialist',
     department: '',
@@ -109,13 +109,13 @@ export function ConversationalOnboarding({
   const bottomRef = useRef<HTMLDivElement>(null)
 
   const steps: StepConfig[] =
-    data.role === 'doctor'
+    data.role === 'DOCTOR'
       ? [...BASE_STEPS, ...DOCTOR_STEPS, ...FINAL_STEPS]
       : [...BASE_STEPS, ...FINAL_STEPS]
 
   const step = steps[currentStep]
   const isRTL = language === 'fa' || language === 'ar'
-  const isPatient = data.role === 'patient'
+  const isPatient = data.role === 'PATIENT'
 
   // Focus input when step changes
   useEffect(() => {
@@ -219,7 +219,7 @@ export function ConversationalOnboarding({
       age: parseInt(toEnglishDigits(finalData.age)),
       location: finalData.location,
       language: finalData.language,
-      role: finalData.role === 'doctor' ? 'DOCTOR' : 'PATIENT',
+      role: finalData.role,
       specialization: finalData.specialization,
       level: finalData.level,
       department: finalData.department,
@@ -270,7 +270,7 @@ export function ConversationalOnboarding({
       setCtxLanguage(lang)
       advance(label, { language: lang })
     } else if (step.key === 'role') {
-      advance(label, { role: value as 'doctor' | 'patient' })
+      advance(label, { role: value as 'DOCTOR' | 'PATIENT' })
     } else if (step.key === 'level') {
       advance(label, { level: value as OnboardingData['level'] })
     }
@@ -338,8 +338,8 @@ export function ConversationalOnboarding({
       return (
         <div className="flex flex-col gap-3 w-full">
           {[
-            { id: 'patient', icon: User, labelKey: 'onboarding.patient' },
-            { id: 'doctor', icon: Stethoscope, labelKey: 'onboarding.doctor' },
+            { id: 'PATIENT', icon: User, labelKey: 'onboarding.patient' },
+            { id: 'DOCTOR', icon: Stethoscope, labelKey: 'onboarding.doctor' },
           ].map(item => (
             <button
               key={item.id}

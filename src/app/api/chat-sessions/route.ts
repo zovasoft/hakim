@@ -7,7 +7,7 @@ export async function GET() {
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const chats = await prisma.chatSession.findMany({
-    where: { userId: session.id },
+    where: { userId: session.userId },
     orderBy: { updatedAt: 'desc' },
   })
   return NextResponse.json(chats)
@@ -20,7 +20,7 @@ export async function POST(request: NextRequest) {
   const body = await request.json()
   const chat = await prisma.chatSession.create({
     data: {
-      userId: session.id,
+      userId: session.userId,
       title: body.title || 'گفتگوی جدید',
       patientId: body.patientId,
       messages: JSON.stringify(body.messages || []),

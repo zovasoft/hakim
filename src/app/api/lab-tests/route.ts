@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { getSession } from '@/lib/auth'
 import { requireRole } from '@/lib/rbac'
+import { isRole } from '@/lib/roles'
+import { getPatientForUser, patientManagedBy } from '@/lib/patient-access'
 
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || ''
 const MAX_FILE_SIZE = 10 * 1024 * 1024 // 10 MB
@@ -28,6 +30,7 @@ async function analyzeLabTest(base64Data: string, fileType: string): Promise<str
     },
     body: JSON.stringify({
       model: 'qwen/qwen3-vl-235b-a22b-thinking',
+      max_tokens: 2048,
       messages: [
         { role: 'system', content: LAB_EXTRACTION_PROMPT },
         {
@@ -140,12 +143,12 @@ export async function GET(request: NextRequest) {
 
   const { searchParams } = new URL(request.url)
 
-  if (session.role === 'DOCTOR') {
+  if (isRole(session.role, 'DOCTOR')) {
     // Return all lab tests for patients belonging to this doctor
     const patientId = searchParams.get('patientId')
     const whereClause = patientId
-      ? { patientId, patient: { doctorId: session.userId } }
-      : { patient: { doctorId: session.userId } }
+      ? { patientId, patient: patientManagedBy(session!.userId) }
+      : { patient: patientManagedBy(session!.userId) }
 
     const labTests = await prisma.labTest.findMany({
       where: whereClause,
@@ -155,10 +158,19 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(labTests)
   }
 
-  if (session.role === 'PATIENT') {
-    const patientId = searchParams.get('patientId')
+  if (isRole(session.role, 'PATIENT')) {
+    const ownPatient = await getPatientForUser(session.userId)
+    const patientId = searchParams.get('patientId') ?? ownPatient?.id
     if (!patientId) {
-      return NextResponse.json({ error: 'patientId is required' }, { status: 400 })
+      return NextResponse.json(
+        { error: 'No patient record linked to this account. Ask your doctor for an invite link.' },
+        { status: 404 },
+      )
+    }
+
+    // Patients can only ever see their own lab tests
+    if (ownPatient && patientId !== ownPatient.id) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
     // Return only APPROVED results for the requesting patient
