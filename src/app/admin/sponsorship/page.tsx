@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useUser } from '@/context/user-context'
 import { useRouter } from 'next/navigation'
+import { BrandLogo } from '@/components/brand-logo'
 import {
   Users,
   UserCog,
@@ -150,9 +151,7 @@ export default function SponsorshipPage() {
       <aside className="w-20 md:w-64 bg-slate-50/50 dark:bg-[#0c0c0c]/50 backdrop-blur-2xl border-r border-slate-200/60 dark:border-white/5 flex flex-col sticky top-0 h-screen z-50">
         <div className="p-4 md:p-6 flex flex-col h-full">
           <div className="flex flex-col items-center md:items-start mb-10 px-2">
-            <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center text-white shadow-lg">
-              <ShieldCheck className="h-6 w-6" />
-            </div>
+            <BrandLogo size="lg" />
             <span className="hidden md:block mt-3 font-bold text-lg text-slate-900 dark:text-white">
               Admin Panel
             </span>

@@ -163,6 +163,26 @@
   }
 }
 
+@keyframes hakimFloat3d {
+  0%, 100% {
+    transform: rotateX(10deg) rotateY(-12deg) translateY(0px) translateZ(18px);
+  }
+  50% {
+    transform: rotateX(14deg) rotateY(10deg) translateY(-14px) translateZ(30px);
+  }
+}
+
+@keyframes hakimFloatShadow {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.65;
+  }
+  50% {
+    transform: scale(0.84);
+    opacity: 0.3;
+  }
+}
+
 @layer utilities {
   .animate-slide-up {
     animation: slideUp 0.4s ease-out;
@@ -178,5 +198,25 @@
   
   .animate-pulse-soft {
     animation: pulse-soft 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+
+  .hakim-3d-stage {
+    perspective: 1000px;
+  }
+
+  .hakim-3d-float {
+    transform-style: preserve-3d;
+    transform: rotateX(10deg) rotateY(-12deg) translateZ(18px);
+    will-change: transform;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .hakim-3d-float {
+      animation: hakimFloat3d 5.5s ease-in-out infinite;
+    }
+
+    .hakim-3d-shadow {
+      animation: hakimFloatShadow 5.5s ease-in-out infinite;
+    }
   }
 }

@@ -18,12 +18,14 @@ import {
   ClipboardCheck,
   Stethoscope,
 } from 'lucide-react'
+import { BrandLogo } from '@/components/brand-logo'
 import { Button } from '@/components/ui/button'
 import { NotificationBell } from '@/components/notification-bell'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { useTheme } from 'next-themes'
 import dynamic from 'next/dynamic'
+import { WelcomeBanner } from '@/components/welcome-banner'
 
 const QrInvite = dynamic(() => import('@/components/qr-invite'), { ssr: false })
 
@@ -38,6 +40,19 @@ export default function HakimDashboard() {
   const router = useRouter()
   const [patientCount, setPatientCount] = useState(0)
   const [inviteToken, setInviteToken] = useState<string | null>(null)
+  const [showWelcomeBanner, setShowWelcomeBanner] = useState(false)
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search)
+      if (params.get('welcome') === '1') {
+        setShowWelcomeBanner(true)
+        params.delete('welcome')
+        const nextUrl = window.location.pathname + (params.toString() ? `?${params.toString()}` : '')
+        window.history.replaceState({}, '', nextUrl)
+      }
+    }
+  }, [])
 
   useEffect(() => {
     if (!authLoading && (!user || profile?.role !== 'DOCTOR')) {
@@ -84,11 +99,9 @@ export default function HakimDashboard() {
       <aside className="w-20 md:w-72 bg-slate-50/50 dark:bg-[#0c0c0c]/50 backdrop-blur-2xl border-l border-slate-200/60 dark:border-white/5 flex flex-col sticky top-0 h-screen z-50">
         <div className="p-4 md:p-6 flex flex-col h-full">
           <div className="flex flex-col items-center md:items-start mb-10 px-2">
-            <div className="relative">
-              <div className="h-14 w-14 rounded-2xl bg-gradient-to-br from-green-500 to-emerald-600 flex items-center justify-center text-white shadow-lg shadow-green-500/20 dark:shadow-none transition-transform hover:scale-105 duration-300">
-                <Activity className="h-7 w-7 stroke-[2]" />
-              </div>
-              <span className="hidden md:block absolute top-3 -left-16 font-nastaliq text-3xl text-slate-900 dark:text-white drop-shadow-sm">حکیم</span>
+            <div className="flex items-center gap-3">
+              <BrandLogo size="lg" className="transition-transform hover:scale-105 duration-300" />
+              <span className="hidden md:inline font-nastaliq text-2xl text-slate-900 dark:text-white drop-shadow-sm">حکیم</span>
             </div>
           </div>
 
@@ -197,6 +210,24 @@ export default function HakimDashboard() {
 
       <main className="flex-1 p-6 md:p-12 overflow-auto">
         <div className="max-w-5xl mx-auto space-y-16">
+          {showWelcomeBanner && (
+            <WelcomeBanner
+              message={`سلام دکتر ${profile?.lastName || ''}، خوش آمدید. وضعیت امروز بیماران و گزارش‌های جدید آماده‌ست.`}
+              onDismiss={() => setShowWelcomeBanner(false)}
+              actions={[
+                {
+                  label: 'لیست بیماران',
+                  icon: 'patients',
+                  onClick: () => router.push('/doctor/patients'),
+                },
+                {
+                  label: 'هشدارها و موارد نیازمند بررسی',
+                  icon: 'review',
+                  onClick: () => router.push('/doctor/review'),
+                },
+              ]}
+            />
+          )}
           <section className="relative py-12 overflow-hidden rounded-[2.5rem] bg-slate-50 dark:bg-slate-900/40 border border-slate-100 dark:border-slate-800 animate-in fade-in zoom-in duration-700">
             <div className="absolute -top-12 -right-12 opacity-5 dark:opacity-10 text-green-600">
               <Activity className="h-64 w-64" />
@@ -309,7 +340,8 @@ export default function HakimDashboard() {
               <ShieldCheck className="h-4 w-4 stroke-[1.5]" />
               <span className="text-xs font-medium">امنیت داده‌ها توسط سیستم حکیم تضمین شده است</span>
             </div>
-            <div className="flex items-center gap-6 text-[10px] font-bold uppercase tracking-widest">
+            <div className="flex items-center gap-3 text-[10px] font-bold uppercase tracking-widest">
+              <BrandLogo size="xs" />
               <span className="text-green-600">Hakim AI v2.0</span>
             </div>
           </footer>

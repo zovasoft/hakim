@@ -10,6 +10,7 @@ import { useTheme } from 'next-themes'
 import { PatientChecklist, type ChecklistItem, type ChecklistPhase } from '@/components/patient-checklist'
 import { DietPlan } from '@/components/diet-plan'
 import { NotificationBell } from '@/components/notification-bell'
+import { BrandLogo } from '@/components/brand-logo'
 import {
   Activity,
   ArrowLeft,
@@ -148,11 +149,9 @@ export default function PatientDashboardPage() {
       <aside className="w-20 md:w-64 bg-slate-50/50 dark:bg-[#0c0c0c]/50 backdrop-blur-2xl border-l border-slate-200/60 dark:border-white/5 flex flex-col sticky top-0 h-screen z-50">
         <div className="p-4 md:p-6 flex flex-col h-full">
           <div className="flex flex-col items-center md:items-start mb-10 px-2">
-            <div className="relative">
-              <div className="h-14 w-14 rounded-2xl bg-gradient-to-br from-green-500 to-emerald-600 flex items-center justify-center text-white shadow-lg shadow-green-500/20 dark:shadow-none">
-                <LayoutDashboard className="h-7 w-7 stroke-[2]" />
-              </div>
-              <span className="hidden md:block absolute top-3 -left-16 font-nastaliq text-3xl text-slate-900 dark:text-white drop-shadow-sm">حکیم</span>
+            <div className="flex items-center gap-3">
+              <BrandLogo size="lg" />
+              <span className="hidden md:inline font-nastaliq text-2xl text-slate-900 dark:text-white drop-shadow-sm">حکیم</span>
             </div>
           </div>
 
@@ -188,7 +187,7 @@ export default function PatientDashboardPage() {
             <Button
               variant="ghost"
               className="w-full justify-start gap-4 h-14 rounded-2xl text-slate-600 dark:text-slate-400 hover:bg-white dark:hover:bg-white/5 hover:text-green-600 dark:hover:text-green-400 transition-all duration-300 group px-4"
-              onClick={() => router.push('/')}
+              onClick={() => router.push('/chat')}
             >
               <MessageSquare className="h-5 w-5" />
               <span className="hidden md:inline font-bold text-sm">گفتگو با هوش مصنوعی</span>
@@ -307,7 +306,7 @@ export default function PatientDashboardPage() {
               <p className="text-xs opacity-80 mt-1">آپلود و مشاهده نتایج</p>
             </button>
             <button
-              onClick={() => router.push('/')}
+              onClick={() => router.push('/chat')}
               className="group rounded-3xl bg-gradient-to-br from-violet-500 to-purple-600 p-5 text-right text-white shadow-lg shadow-purple-500/20 hover:shadow-xl hover:-translate-y-0.5 transition-all"
             >
               <MessageSquare className="h-6 w-6 mb-3 opacity-90" />
@@ -315,7 +314,7 @@ export default function PatientDashboardPage() {
               <p className="text-xs opacity-80 mt-1">پرسش درباره وضعیت خود</p>
             </button>
             <button
-              onClick={() => router.push('/')}
+              onClick={() => router.push('/profile')}
               className="group rounded-3xl bg-gradient-to-br from-slate-600 to-slate-800 p-5 text-right text-white shadow-lg shadow-slate-500/20 hover:shadow-xl hover:-translate-y-0.5 transition-all"
             >
               <UserRound className="h-6 w-6 mb-3 opacity-90" />

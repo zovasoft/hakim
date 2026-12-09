@@ -52,7 +52,7 @@ export default function ProfilePage() {
 
       {/* Header */}
       <header className="relative z-10 flex items-center justify-between px-4 py-3 bg-white/80 dark:bg-[#0a0a0a]/80 backdrop-blur-md border-b border-black/5 dark:border-[#1a1a1a]">
-        <button onClick={() => router.push('/')} className="flex items-center gap-2 text-slate-500 hover:text-emerald-500 transition-colors font-bold text-sm">
+        <button onClick={() => router.push('/chat')} className="flex items-center gap-2 text-slate-500 hover:text-emerald-500 transition-colors font-bold text-sm">
           <ChevronRight className="w-5 h-5" />
           بازگشت به چت
         </button>

@@ -18,6 +18,7 @@ import {
   Moon
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { BrandLogo } from '@/components/brand-logo'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { 
@@ -365,13 +366,9 @@ export default function PatientsPage() {
             >
               <ArrowLeft className="h-6 w-6" />
             </Button>
-            <div className="flex items-center gap-3">
-              <div className="relative">
-                <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-green-500 to-emerald-600 flex items-center justify-center text-white shadow-md shadow-green-500/10">
-                  <Users className="h-6 w-6 stroke-[1.5]" />
-                </div>
-                <span className="absolute top-2 -left-12 font-nastaliq text-2xl text-slate-900 dark:text-white drop-shadow-sm">حکیم</span>
-              </div>
+            <div className="flex items-center gap-2.5">
+              <BrandLogo size="sm" />
+              <span className="font-nastaliq text-xl text-slate-900 dark:text-white drop-shadow-sm">حکیم</span>
             </div>
           </div>
           <div className="flex items-center gap-3">

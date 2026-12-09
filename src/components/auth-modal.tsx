@@ -25,6 +25,9 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
     setIsLoading(true)
 
     const endpoint = isLogin ? '/api/auth/login' : '/api/auth/register'
+    const payload = isLogin
+      ? { identifier: username, password, rememberMe: false }
+      : { username, password, confirmPassword: password }
 
     try {
       const response = await fetch(endpoint, {
@@ -32,7 +35,7 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify(payload),
       })
 
       const data = await response.json()

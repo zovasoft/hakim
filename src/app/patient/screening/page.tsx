@@ -131,7 +131,7 @@ export default function ScreeningPage() {
           <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
             برای انجام ارزیابی سلامت، ابتدا از طریق لینک دعوت پزشک خود ثبت‌نام کنید تا پرونده شما ایجاد شود.
           </p>
-          <Button onClick={() => router.push('/')} className="bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-2xl">
+          <Button onClick={() => router.push('/chat')} className="bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-2xl">
             بازگشت به صفحه اصلی
           </Button>
         </Card>

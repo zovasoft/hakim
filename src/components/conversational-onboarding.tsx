@@ -5,6 +5,7 @@ import { useUser } from '@/context/user-context'
 import { t, type Language } from '@/lib/i18n'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
+import { BrandLogo } from '@/components/brand-logo'
 import {
   ChevronRight,
   ChevronLeft,
@@ -220,6 +221,7 @@ export function ConversationalOnboarding({
       location: finalData.location,
       language: finalData.language,
       role: finalData.role,
+      onboardingCompleted: true,
       specialization: finalData.specialization,
       level: finalData.level,
       department: finalData.department,
@@ -244,6 +246,7 @@ export function ConversationalOnboarding({
       location: finalData.location,
       language: finalData.language,
       role: finalData.role,
+      onboardingCompleted: true,
       specialization: finalData.specialization,
       level: finalData.level,
       department: finalData.department,
@@ -444,8 +447,8 @@ export function ConversationalOnboarding({
 
       <div className="relative z-10 w-full max-w-[500px] px-4 py-10 flex flex-col gap-6">
         {/* Brand */}
-        <div className="flex items-center justify-center gap-2 opacity-60">
-          <Heart className="w-4 h-4 text-emerald-500" />
+        <div className="flex items-center justify-center gap-2">
+          <BrandLogo size="xs" />
           <span className="text-xs font-black uppercase tracking-widest text-slate-400 dark:text-gray-500">Hakim Health</span>
         </div>
 

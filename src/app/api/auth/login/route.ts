@@ -1,34 +1,47 @@
 import { NextRequest, NextResponse } from 'next/server'
 import bcrypt from 'bcryptjs'
-import prisma from '@/lib/prisma'
-import { encrypt } from '@/lib/auth'
-import { normalizeRole } from '@/lib/roles'
+import { z } from 'zod'
 import { cookies } from 'next/headers'
+import { encrypt, getSessionCookieOptions, getSessionDurationSeconds } from '@/lib/auth'
+import { findUserByIdentifier } from '@/lib/auth-lookup'
+import { normalizeRole } from '@/lib/roles'
+
+const loginSchema = z.object({
+  identifier: z.string().trim().min(1, 'شناسه کاربری الزامی است').optional(),
+  username: z.string().trim().min(1).optional(),
+  password: z.string().min(1, 'رمز عبور الزامی است'),
+  rememberMe: z.boolean().optional().default(false),
+})
 
 export async function POST(request: NextRequest) {
   try {
-    const { username, password } = await request.json()
+    const body = await request.json()
+    const parsed = loginSchema.safeParse(body)
 
-    if (!username || !password) {
+    if (!parsed.success) {
       return NextResponse.json(
-        { error: 'نام کاربری و رمز عبور الزامی است' },
+        { error: parsed.error.issues[0]?.message || 'اطلاعات ورود نامعتبر است' },
         { status: 400 }
       )
     }
 
-    const user = await prisma.user.findUnique({
-      where: { username },
-    })
+    const identifier = parsed.data.identifier || parsed.data.username
+    if (!identifier) {
+      return NextResponse.json(
+        { error: 'نام کاربری، ایمیل یا شماره موبایل الزامی است' },
+        { status: 400 }
+      )
+    }
 
-    if (!user) {
+    const found = await findUserByIdentifier(identifier)
+    if (!found) {
       return NextResponse.json(
         { error: 'نام کاربری یا رمز عبور اشتباه است' },
         { status: 401 }
       )
     }
 
-    const passwordMatch = await bcrypt.compare(password, user.password)
-
+    const passwordMatch = await bcrypt.compare(parsed.data.password, found.user.password)
     if (!passwordMatch) {
       return NextResponse.json(
         { error: 'نام کاربری یا رمز عبور اشتباه است' },
@@ -36,22 +49,35 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const profile = await prisma.profile.findUnique({ where: { userId: user.id } })
+    const { user, profile } = found
     const role = normalizeRole(profile?.role) ?? 'PATIENT'
+    const rememberMe = Boolean(parsed.data.rememberMe)
+    const maxAge = getSessionDurationSeconds(rememberMe)
+    const expires = new Date(Date.now() + maxAge * 1000)
 
-    // Create session
-    const expires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
-    const session = await encrypt({ userId: user.id, username: user.username, role, expires })
+    const session = await encrypt(
+      { userId: user.id, username: user.username, role, expires },
+      rememberMe
+    )
 
-    // Save session in cookie
     const cookieStore = await cookies()
-    cookieStore.set('session', session, { expires, httpOnly: true })
+    cookieStore.set('session', session, {
+      ...getSessionCookieOptions(rememberMe),
+      expires,
+    })
 
     return NextResponse.json({
       message: 'ورود با موفقیت انجام شد',
-      user: { id: user.id, username: user.username, role },
+      user: {
+        id: user.id,
+        username: user.username,
+        role,
+        firstName: profile?.firstName ?? null,
+        lastName: profile?.lastName ?? null,
+        onboardingCompleted: profile?.onboardingCompleted ?? false,
+      },
     })
-  } catch (error: any) {
+  } catch (error) {
     console.error('Login error:', error)
     return NextResponse.json(
       { error: 'خطایی در ورود رخ داد' },

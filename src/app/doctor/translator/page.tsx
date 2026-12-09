@@ -3,8 +3,8 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { useUser } from '@/context/user-context'
 import { useRouter } from 'next/navigation'
+import { BrandLogo } from '@/components/brand-logo'
 import {
-  Activity,
   ArrowLeft,
   Mic,
   MicOff,
@@ -198,13 +198,9 @@ export default function TranslatorPage() {
             >
               <ArrowLeft className="h-6 w-6" />
             </Button>
-            <div className="flex items-center gap-3">
-              <div className="relative">
-                <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-green-500 to-emerald-600 flex items-center justify-center text-white shadow-md shadow-green-500/10">
-                  <Languages className="h-6 w-6 stroke-[1.5]" />
-                </div>
-                <span className="absolute top-2 -left-12 font-nastaliq text-2xl text-slate-900 dark:text-white drop-shadow-sm">حکیم</span>
-              </div>
+            <div className="flex items-center gap-2.5">
+              <BrandLogo size="sm" />
+              <span className="font-nastaliq text-xl text-slate-900 dark:text-white drop-shadow-sm">حکیم</span>
             </div>
           </div>
           <div className="flex items-center gap-3">

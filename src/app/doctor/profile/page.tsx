@@ -9,8 +9,8 @@ import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { useToast } from '@/hooks/use-toast'
 import { useTheme } from 'next-themes'
+import { BrandLogo } from '@/components/brand-logo'
 import {
-  Activity,
   Building2,
   Clock,
   LogOut,
@@ -191,11 +191,9 @@ export default function DoctorProfilePage() {
       <aside className="w-20 md:w-72 bg-slate-50/50 dark:bg-[#0c0c0c]/50 backdrop-blur-2xl border-l border-slate-200/60 dark:border-white/5 flex flex-col sticky top-0 h-screen z-50">
         <div className="p-4 md:p-6 flex flex-col h-full">
           <div className="flex flex-col items-center md:items-start mb-10 px-2">
-            <div className="relative">
-              <div className="h-14 w-14 rounded-2xl bg-gradient-to-br from-green-500 to-emerald-600 flex items-center justify-center text-white shadow-lg shadow-green-500/20 dark:shadow-none">
-                <Activity className="h-7 w-7 stroke-[2]" />
-              </div>
-              <span className="hidden md:block absolute top-3 -left-16 font-nastaliq text-3xl text-slate-900 dark:text-white drop-shadow-sm">حکیم</span>
+            <div className="flex items-center gap-3">
+              <BrandLogo size="lg" />
+              <span className="hidden md:inline font-nastaliq text-2xl text-slate-900 dark:text-white drop-shadow-sm">حکیم</span>
             </div>
           </div>
 

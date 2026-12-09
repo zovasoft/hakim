@@ -12,11 +12,11 @@ import {
   Sparkles, 
   User as UserIcon,
   Search,
-  Activity,
   ChevronRight,
   Sun,
   Moon
 } from 'lucide-react'
+import { BrandLogo } from '@/components/brand-logo'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -373,9 +373,7 @@ export default function DoctorChatPage() {
           <div className="max-w-4xl mx-auto space-y-8">
             {messages.length === 0 && selectedPatient && (
               <div className="text-center py-20 space-y-6">
-                <div className="h-20 w-20 bg-green-50 dark:bg-green-900/20 rounded-[2.5rem] flex items-center justify-center mx-auto mb-8 text-green-600">
-                  <Activity className="h-10 w-10" />
-                </div>
+                <BrandLogo size="xl" className="mx-auto mb-8" />
                 <h3 className="text-2xl font-black text-slate-900 dark:text-white">تحلیل هوشمند پرونده</h3>
                 <p className="text-slate-500 max-w-md mx-auto leading-relaxed">
                   من به تمامی اطلاعات پرونده <span className="text-green-600 font-bold">{selectedPatient.fullName}</span> دسترسی دارم. 

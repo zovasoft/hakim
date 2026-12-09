@@ -7,16 +7,29 @@ import type { Role } from '@/lib/roles'
 export interface AuthUser {
   id: string
   username: string
+  role?: Role
+  firstName?: string | null
+  lastName?: string | null
+  onboardingCompleted?: boolean
 }
 
 export interface UserProfile {
+  id?: string
+  userId?: string
   firstName: string
   lastName: string
+  email?: string
   phone: string
   age: number
   location: string
   language: Language
   role: Role
+  communicationTone?: 'FORMAL' | 'FRIENDLY'
+  referralSource?: string
+  clinicalFocus?: string
+  primaryGoal?: string
+  reportingPreference?: string
+  onboardingCompleted?: boolean
   specialization?: string
   level?: 'specialist' | 'subspecialist' | 'general'
   department?: string
@@ -38,6 +51,7 @@ interface UserContextType {
   user: AuthUser | null
   profile: UserProfile | null
   isOnboarded: boolean
+  onboardingCompleted: boolean
   isMedicalComplete: boolean
   language: Language
   isLoading: boolean
@@ -51,10 +65,16 @@ interface UserContextType {
 
 const UserContext = createContext<UserContextType | undefined>(undefined)
 
+function applyDocumentDirection(lang: Language) {
+  if (typeof document === 'undefined') return
+  document.documentElement.lang = lang
+  document.documentElement.dir = lang === 'ar' || lang === 'fa' ? 'rtl' : 'ltr'
+}
+
 export function UserProvider({ children }: { children: React.ReactNode }) {
   const [user, setUserState] = useState<AuthUser | null>(null)
   const [profile, setProfileState] = useState<UserProfile | null>(null)
-  const [language, setLanguageState] = useState<Language>('en')
+  const [language, setLanguageState] = useState<Language>('fa')
   const [isLoading, setIsLoading] = useState(true)
   const [authLoading, setAuthLoading] = useState(true)
 
@@ -68,12 +88,21 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         const profileRes = await fetch('/api/profile')
         if (profileRes.ok) {
           const profileData = await profileRes.json()
-          if (profileData && profileData.firstName) {
+          if (profileData && (profileData.id || profileData.userId || profileData.firstName)) {
             setProfileState(profileData as UserProfile)
+            const savedLanguage = localStorage.getItem('language') as Language | null
+            if (!savedLanguage && profileData.language) {
+              const profileLang = profileData.language as Language
+              setLanguageState(profileLang)
+              applyDocumentDirection(profileLang)
+            }
+          } else {
+            setProfileState(null)
           }
         }
       } else {
         setUserState(null)
+        setProfileState(null)
       }
     } catch (error) {
       console.error('Failed to fetch user:', error)
@@ -85,11 +114,9 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const init = async () => {
-      const savedLanguage = (localStorage.getItem('language') as Language) || 'en'
-
-      if (savedLanguage) {
-        setLanguageState(savedLanguage)
-      }
+      const savedLanguage = (localStorage.getItem('language') as Language | null) || 'fa'
+      setLanguageState(savedLanguage)
+      applyDocumentDirection(savedLanguage)
       await refreshUser()
       setIsLoading(false)
     }
@@ -99,11 +126,29 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
   const setProfile = async (newProfile: UserProfile) => {
     setProfileState(newProfile)
     try {
-      await fetch('/api/profile', {
+      const res = await fetch('/api/profile', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newProfile),
       })
+      if (res.ok) {
+        const saved = await res.json()
+        setProfileState(saved as UserProfile)
+        setUserState((prev) =>
+          prev
+            ? {
+                ...prev,
+                role: saved.role ?? prev.role,
+                firstName: saved.firstName ?? prev.firstName,
+                lastName: saved.lastName ?? prev.lastName,
+                onboardingCompleted:
+                  typeof saved.onboardingCompleted === 'boolean'
+                    ? saved.onboardingCompleted
+                    : prev.onboardingCompleted,
+              }
+            : prev
+        )
+      }
     } catch (error) {
       console.error('Failed to save profile:', error)
     }
@@ -112,8 +157,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
   const setLanguage = (lang: Language) => {
     setLanguageState(lang)
     localStorage.setItem('language', lang)
-    document.documentElement.lang = lang
-    document.documentElement.dir = lang === 'ar' ? 'rtl' : lang === 'fa' ? 'rtl' : 'ltr'
+    applyDocumentDirection(lang)
   }
 
   const updateProfile = async (updates: Partial<UserProfile>) => {
@@ -133,15 +177,25 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
-  const hasBloodType = !!(profile?.bloodType)
-  const isMedicalComplete = !!(profile && profile.gender && profile.weight && profile.height && hasBloodType)
+  const onboardingCompleted = Boolean(
+    profile?.onboardingCompleted ?? user?.onboardingCompleted ?? false
+  )
+  const hasBloodType = !!profile?.bloodType
+  const isMedicalComplete = !!(
+    profile &&
+    profile.gender &&
+    profile.weight &&
+    profile.height &&
+    hasBloodType
+  )
 
   return (
     <UserContext.Provider
       value={{
         user,
         profile,
-        isOnboarded: !!profile,
+        isOnboarded: onboardingCompleted,
+        onboardingCompleted,
         isMedicalComplete,
         language,
         isLoading,
