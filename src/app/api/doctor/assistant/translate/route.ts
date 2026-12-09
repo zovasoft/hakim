@@ -4,6 +4,7 @@ import prisma from '@/lib/prisma'
 import { getSession } from '@/lib/auth'
 import { requireRole } from '@/lib/rbac'
 import { isPatientDoctor } from '@/lib/patient-access'
+import { AI_MODELS } from '@/lib/ai-models'
 
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || ''
 
@@ -55,7 +56,7 @@ export async function POST(request: NextRequest) {
             'X-Title': 'Hakim Clinical Translator',
           },
           body: JSON.stringify({
-            model: 'google/gemini-2.0-flash-001',
+            model: AI_MODELS.SECONDARY_FAST,
             max_tokens: 1024,
             messages: [
               {

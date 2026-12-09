@@ -3,6 +3,7 @@ import { getSession } from '@/lib/auth'
 import { requireRole } from '@/lib/rbac'
 import prisma from '@/lib/prisma'
 import { matchSpecialty } from '@/lib/triage-rules'
+import { AI_MODELS } from '@/lib/ai-models'
 
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || ''
 
@@ -19,7 +20,7 @@ async function extractSymptomTags(symptoms: string): Promise<string[]> {
       'X-Title': 'Smart Doctor',
     },
     body: JSON.stringify({
-      model: 'qwen/qwen3-vl-235b-a22b-thinking',
+      model: AI_MODELS.PRIMARY_MEDICAL,
       max_tokens: 512,
       messages: [
         {

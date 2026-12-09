@@ -5,6 +5,7 @@ import { requireRole } from '@/lib/rbac'
 import { isRole } from '@/lib/roles'
 import { getPatientForUser, isPatientDoctor, patientManagedBy } from '@/lib/patient-access'
 import { evaluatePatientPriority } from '@/lib/clinical-triage'
+import { AI_MODELS } from '@/lib/ai-models'
 
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || ''
 const MAX_FILE_SIZE = 10 * 1024 * 1024 // 10 MB
@@ -30,7 +31,7 @@ async function analyzeLabTest(base64Data: string, fileType: string): Promise<str
       'X-Title': 'Smart Doctor',
     },
     body: JSON.stringify({
-      model: 'qwen/qwen3-vl-235b-a22b-thinking',
+      model: AI_MODELS.PRIMARY_MEDICAL,
       max_tokens: 2048,
       messages: [
         { role: 'system', content: LAB_EXTRACTION_PROMPT },

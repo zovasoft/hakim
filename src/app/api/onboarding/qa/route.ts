@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getSession } from '@/lib/auth'
+import { AI_MODELS } from '@/lib/ai-models'
 
 const qaSchema = z.object({
   question: z.string().trim().min(1),
@@ -66,7 +67,7 @@ Rules:
         'X-Title': 'Hakim Onboarding Q&A',
       },
       body: JSON.stringify({
-        model: 'google/gemini-2.0-flash-001',
+        model: AI_MODELS.SECONDARY_FAST,
         messages: [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: question },

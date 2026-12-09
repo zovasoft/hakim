@@ -1,6 +1,7 @@
 import { getSession } from '@/lib/auth'
 import { isRole } from '@/lib/roles'
 import prisma from '@/lib/prisma'
+import { AI_MODELS } from '@/lib/ai-models'
 
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || ''
 
@@ -228,7 +229,7 @@ export async function POST(request: Request) {
         'X-Title': 'Smart Doctor',
       },
       body: JSON.stringify({
-        model: 'qwen/qwen3-vl-235b-a22b-thinking',
+        model: AI_MODELS.PRIMARY_MEDICAL,
         max_tokens: 4096,
         messages: [
           { role: 'system', content: systemPrompt },
