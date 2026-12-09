@@ -3,7 +3,8 @@ import prisma from '@/lib/prisma'
 import { getSession } from '@/lib/auth'
 import { requireRole } from '@/lib/rbac'
 import { isRole } from '@/lib/roles'
-import { getPatientForUser, patientManagedBy } from '@/lib/patient-access'
+import { getPatientForUser, isPatientDoctor, patientManagedBy } from '@/lib/patient-access'
+import { evaluatePatientPriority } from '@/lib/clinical-triage'
 
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || ''
 const MAX_FILE_SIZE = 10 * 1024 * 1024 // 10 MB
@@ -54,27 +55,18 @@ async function analyzeLabTest(base64Data: string, fileType: string): Promise<str
   return data.choices?.[0]?.message?.content || ''
 }
 
-// POST /api/lab-tests — patient uploads a lab test file
+// POST /api/lab-tests — patient or managing doctor uploads a lab test file
 export async function POST(request: NextRequest) {
   const session = await getSession()
-  const authError = await requireRole(session, ['PATIENT'])
+  const authError = await requireRole(session, ['PATIENT', 'DOCTOR'])
   if (authError) return authError
 
-  // Resolve the Patient record for this user
+  // Resolve the Profile for this user
   const profile = await prisma.profile.findUnique({ where: { userId: session!.userId } })
   if (!profile) {
     return NextResponse.json({ error: 'Profile not found' }, { status: 404 })
   }
 
-  // Find the Patient record owned by this user (patients are linked via doctorId;
-  // for self-uploaded tests we look up by nationalId fallback or by matching the
-  // profile userId stored in a ChatSession. The simplest approach: find a Patient
-  // whose User relation matches this userId via the doctor relation OR look up by
-  // the profile's phone/name. Since the schema links Patient to User only via
-  // doctorId (the treating doctor), patients upload on their own behalf by finding
-  // a Patient record where the doctorId's doctor has this user as a patient.
-  // For now, we allow the patient to pass patientId in the form, which the
-  // join-page onboarding sets. If not provided, we return 400.
   const formData = await request.formData()
   const file = formData.get('file') as File | null
   const patientId = formData.get('patientId') as string | null
@@ -97,10 +89,16 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Unsupported file type' }, { status: 400 })
   }
 
-  // Verify the patient record exists and belongs to a doctor who has this user
+  // Verify the patient record exists and caller is either the patient owner or their managing doctor
   const patient = await prisma.patient.findUnique({ where: { id: patientId } })
   if (!patient) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  }
+
+  const isOwner = patient.userId === session!.userId
+  const isDoctor = await isPatientDoctor(patientId, session!.userId)
+  if (!isOwner && !isDoctor) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 
   // Convert file to base64
@@ -127,6 +125,10 @@ export async function POST(request: NextRequest) {
       aiAnalysis,
       status: 'PENDING_REVIEW',
     },
+  })
+
+  await evaluatePatientPriority(patientId).catch((err) => {
+    console.error('[lab-tests] priority evaluation error:', err)
   })
 
   // Return minimal data — patient does not see aiAnalysis until APPROVED

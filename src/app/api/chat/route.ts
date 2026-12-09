@@ -1,5 +1,6 @@
 import { getSession } from '@/lib/auth'
 import { isRole } from '@/lib/roles'
+import prisma from '@/lib/prisma'
 
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || ''
 
@@ -15,6 +16,10 @@ interface ChatRequestBody {
     location: string
     language: 'en' | 'fa' | 'ar'
     role?: 'DOCTOR' | 'PATIENT'
+    communicationTone?: 'FRIENDLY' | 'FORMAL'
+    treatmentType?: string
+    surgeryDateLabel?: string
+    initialSymptoms?: string
     patientContext?: string
   }
 }
@@ -113,10 +118,34 @@ Never replace a real doctor.`,
   let prompt = basePrompts[language] || basePrompts.en
 
   if (profile) {
+    const tone = profile.communicationTone === 'FORMAL' ? 'FORMAL' : 'FRIENDLY'
+    const toneInstruction: Record<string, string> = {
+      fa:
+        tone === 'FORMAL'
+          ? 'لحن پاسخگویی شما باید کاملاً رسمی، محترمانه و دقیق باشد (از افعال رسمی مانند «می‌شود»، «توصیه می‌شود» استفاده کنید).'
+          : 'لحن پاسخگویی شما باید صمیمی، گرم، همدلانه و قابل فهم باشد.',
+      ar:
+        tone === 'FORMAL'
+          ? 'يجب أن تكون نبرة الإجابة رسمية ودقيقة ومحترمة.'
+          : 'يجب أن تكون نبرة الإجابة ودودة وداعمة وبسيطة.',
+      en:
+        tone === 'FORMAL'
+          ? 'Use a formal, precise, clinical tone.'
+          : 'Use a warm, friendly, empathetic, and plain-language tone.',
+    }
+
+    const clinicalParts = [
+      profile.treatmentType ? `نوع درمان/جراحی: ${profile.treatmentType}` : null,
+      profile.surgeryDateLabel ? `زمان جراحی/مراقبت: ${profile.surgeryDateLabel}` : null,
+      profile.initialSymptoms ? `علائم اولیه گزارش‌شده: ${profile.initialSymptoms}` : null,
+    ]
+      .filter(Boolean)
+      .join(' | ')
+
     const personalContext: Record<string, string> = {
-      fa: `\n\nبیمار: ${profile.firstName} ${profile.lastName}, سن ${profile.age} سال، ساکن ${profile.location}.\nلطفاً توصیات سلامتی را بر اساس سن و شرایط بیمار شخصی‌سازی کنید.`,
-      ar: `\n\nالمريض: ${profile.firstName} ${profile.lastName}, عمره ${profile.age} سنة، يعيش في ${profile.location}.\nيرجى تخصيص التوصيات الصحية بناءً على عمر وحالة المريض.`,
-      en: `\n\nPatient: ${profile.firstName} ${profile.lastName}, age ${profile.age}, from ${profile.location}.\nPlease personalize health recommendations based on the patient's age and situation.`,
+      fa: `\n\nبیمار: ${profile.firstName} ${profile.lastName}، سن ${profile.age} سال، ساکن ${profile.location}.\n${toneInstruction.fa}${clinicalParts ? `\nوضعیت بالینی ثبت‌شده: ${clinicalParts}` : ''}\nلطفاً توصیه‌های سلامتی را بر اساس سن و شرایط بیمار شخصی‌سازی کنید.`,
+      ar: `\n\nالمريض: ${profile.firstName} ${profile.lastName}، عمره ${profile.age} سنة، يعيش في ${profile.location}.\n${toneInstruction.ar}${clinicalParts ? `\nالسياق السريري: ${clinicalParts}` : ''}\nيرجى تخصيص التوصيات الصحية بناءً على عمر وحالة المريض.`,
+      en: `\n\nPatient: ${profile.firstName} ${profile.lastName}, age ${profile.age}, from ${profile.location}.\n${toneInstruction.en}${clinicalParts ? `\nClinical context: ${clinicalParts}` : ''}\nPlease personalize health recommendations based on the patient's age and situation.`,
     }
     prompt += personalContext[language] || personalContext.en
   }
@@ -136,9 +165,58 @@ export async function POST(request: Request) {
   const body = (await request.json()) as ChatRequestBody
   const { messages, userProfile, isTranslationMode, systemOverride } = body
 
+  // Enrich patient context & communicationTone from DB when authenticated as PATIENT
+  let enrichedProfile = userProfile
+  if (!systemOverride && !isTranslationMode && !isRole(session.role, 'DOCTOR')) {
+    const [dbProfile, dbPatient] = await Promise.all([
+      prisma.profile.findUnique({
+        where: { userId: session.userId },
+        select: {
+          firstName: true,
+          lastName: true,
+          age: true,
+          location: true,
+          language: true,
+          communicationTone: true,
+        },
+      }),
+      prisma.patient.findUnique({
+        where: { userId: session.userId },
+        select: {
+          treatmentType: true,
+          surgeryDateLabel: true,
+          initialSymptoms: true,
+        },
+      }),
+    ])
+
+    if (dbProfile || dbPatient) {
+      enrichedProfile = {
+        firstName: userProfile?.firstName || dbProfile?.firstName || '',
+        lastName: userProfile?.lastName || dbProfile?.lastName || '',
+        age: userProfile?.age || dbProfile?.age || 30,
+        location: userProfile?.location || dbProfile?.location || '',
+        language:
+          userProfile?.language ||
+          ((dbProfile?.language === 'en' || dbProfile?.language === 'ar'
+            ? dbProfile.language
+            : 'fa') as 'en' | 'fa' | 'ar'),
+        role: userProfile?.role,
+        communicationTone:
+          userProfile?.communicationTone ||
+          (dbProfile?.communicationTone === 'FORMAL' ? 'FORMAL' : 'FRIENDLY'),
+        treatmentType: userProfile?.treatmentType || dbPatient?.treatmentType || undefined,
+        surgeryDateLabel: userProfile?.surgeryDateLabel || dbPatient?.surgeryDateLabel || undefined,
+        initialSymptoms: userProfile?.initialSymptoms || dbPatient?.initialSymptoms || undefined,
+        patientContext: userProfile?.patientContext,
+      }
+    }
+  }
+
   // systemOverride lets the onboarding component use a custom extraction prompt
   const systemPrompt =
-    systemOverride ?? getSystemPrompt(userProfile?.language || 'en', userProfile, isTranslationMode)
+    systemOverride ??
+    getSystemPrompt(enrichedProfile?.language || 'en', enrichedProfile, isTranslationMode)
 
   try {
     const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {

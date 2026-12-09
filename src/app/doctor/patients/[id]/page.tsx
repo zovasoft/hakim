@@ -1,510 +1,905 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
-import { useUser } from '@/context/user-context'
 import {
-  ArrowLeft,
-  User,
-  Phone,
-  MapPin,
-  Calendar,
   Activity,
+  ArrowLeft,
+  ArrowRight,
+  CalendarClock,
+  CheckCircle2,
+  ClipboardCheck,
   FileText,
-  Clock,
-  ChevronDown,
-  Pill,
-  AlertTriangle,
-  History,
-  Plus
+  FlaskConical,
+  Image as ImageIcon,
+  MessageSquarePlus,
+  Mic,
+  MicOff,
+  NotebookPen,
+  Send,
+  ShieldAlert,
+  Sparkles,
+  UserCheck,
 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { DietPlan } from '@/components/diet-plan'
-import { SurgeryGuideSection } from '@/components/surgery-guide-section'
 import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible"
+  CartesianGrid,
+  Legend,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
+import { useUser } from '@/context/user-context'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { useToast } from '@/hooks/use-toast'
-import { SurgeryDietForm } from '@/components/surgery-diet-form'
-import { generateDietPlanAI } from '@/lib/diet-service'
+import { cn } from '@/lib/utils'
+import { formatRelativePostOpDay, formatRelativeTimestamp } from '@/lib/doctor-i18n'
 
-interface ChecklistItem {
-  id: string
-  text: string
-  completed: boolean
+interface ClinicalResponse {
+  patient: {
+    id: string
+    fullName: string
+    nationalId: string
+    birthDate?: string | null
+    gender: string
+    phoneNumber?: string | null
+    addressCity?: string | null
+    treatmentType?: string | null
+    surgeryDate?: string | null
+    surgeryDateLabel?: string | null
+    priorityLevel: 'RED' | 'YELLOW' | 'GREEN'
+    priorityReason?: string | null
+    clinicalStatus: 'ACTIVE' | 'NEEDS_VISIT' | 'COMPLETED'
+    isConnected: boolean
+    patientLanguage: string
+    currentMedications?: string | null
+    drugAllergies?: string | null
+    foodAllergies?: string | null
+    activeProtocols: Array<{ id: string; title: string; surgeryType: string }>
+  }
+  clinicalSummary: {
+    safetyBadge: string
+    lines: string[]
+  }
+  timeline: Array<{
+    id: string
+    type: 'CHECK_IN' | 'LAB_TEST' | 'DOCTOR_NOTE' | 'CARE_TASK'
+    title: string
+    description: string
+    isUrgent: boolean
+    createdAt: string
+  }>
+  trendData: Array<{
+    id: string
+    dateLabel: string
+    fullDate: string
+    painScore: number
+    temperature: number | null
+    symptomCount: number
+  }>
+  galleryItems: Array<{
+    id: string
+    kind: 'WOUND_PHOTO' | 'LAB_TEST'
+    title: string
+    url: string
+    fileType: string
+    createdAt: string
+    meta?: string
+  }>
+  doctorNotes: Array<{
+    id: string
+    content: string
+    orderInstruction?: string | null
+    isAlertOrder: boolean
+    seenByPatientAt?: string | null
+    createdAt: string
+    doctorName: string
+  }>
+  careTasks: Array<{
+    id: string
+    title: string
+    category: string
+    dueLabel?: string | null
+    completed: boolean
+    createdAt: string
+  }>
 }
 
-interface SurgeryGuide {
-  id: string
-  date: string
-  surgeryType: string
-  preOpChecklist: ChecklistItem[]
-  postOpChecklist: ChecklistItem[]
+interface SpeechRecognitionAlternativeLike {
+  transcript: string
 }
 
-interface Patient {
-  id: string
-  fullName: string
-  nationalId: string
-  birthDate: string
-  gender: string
-  phoneNumber: string
-  addressCity: string
-  age?: number
-  medicalHistory: {
-    underlyingDiseases: string[]
-    previousSurgeries: string
-    hospitalizationHistory: string
-    infectiousDiseaseHistory: string
-  }
-  allergies: {
-    drugAllergies: string
-    foodAllergies: string
-  }
-  medications: {
-    currentMedications: string
-    supplements: string
-  }
-  vitalSigns: {
-    bloodPressure: string
-    weight: string
-    height: string
-    bmi: string
-  }
-  lifestyle: {
-    smokingAlcohol: string
-    activityLevel: string
-  }
-  dietHistory?: { date: string, plan: any }[]
-  surgeryGuides?: SurgeryGuide[]
-  createdAt: string
+interface SpeechRecognitionResultLike {
+  0: SpeechRecognitionAlternativeLike
+  isFinal: boolean
 }
 
-const calculateAge = (birthDate?: string) => {
-  if (!birthDate) return '-'
-  try {
-    if (birthDate.includes('/') || (parseInt(birthDate) && parseInt(birthDate) > 1300 && parseInt(birthDate) < 1500)) {
-      const year = parseInt(birthDate.split('/')[0])
-      return 1405 - year
-    }
-    const year = new Date(birthDate).getFullYear()
-    return 2026 - year
-  } catch (e) {
-    return '-'
-  }
+interface SpeechRecognitionEventLike {
+  resultIndex: number
+  results: ArrayLike<SpeechRecognitionResultLike>
 }
 
-export default function PatientFilePage() {
-  const params = useParams()
+interface SpeechRecognitionLike {
+  lang: string
+  continuous: boolean
+  interimResults: boolean
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null
+  onerror: (() => void) | null
+  onend: (() => void) | null
+  start: () => void
+  stop: () => void
+}
+
+export default function PatientClinicalRecordPage() {
+  const params = useParams<{ id: string }>()
   const router = useRouter()
-  const { user, authLoading } = useUser()
+  const { language } = useUser()
   const { toast } = useToast()
-  const [patient, setPatient] = useState<Patient | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [dietFormOpen, setDietFormOpen] = useState(false)
-  const [isGeneratingDiet, setIsGeneratingDiet] = useState(false)
-  const [dietPlans, setDietPlans] = useState<any[]>([])
-  const [surgeryGuides, setSurgeryGuides] = useState<SurgeryGuide[]>([])
 
-  const loadPatient = async () => {
+  const patientId = params?.id
+  const isRtl = language === 'fa' || language === 'ar'
+  const BackArrow = isRtl ? ArrowRight : ArrowLeft
+
+  const [data, setData] = useState<ClinicalResponse | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [updatingStatus, setUpdatingStatus] = useState(false)
+
+  // Gallery comparison state
+  const [leftGalleryId, setLeftGalleryId] = useState<string>('')
+  const [rightGalleryId, setRightGalleryId] = useState<string>('')
+
+  // Note & Order Composer state
+  const noteSectionRef = useRef<HTMLDivElement>(null)
+  const noteTextareaRef = useRef<HTMLTextAreaElement>(null)
+  const [noteContent, setNoteContent] = useState('')
+  const [orderInstruction, setOrderInstruction] = useState('')
+  const [isAlertOrder, setIsAlertOrder] = useState(false)
+  const [attachTask, setAttachTask] = useState(false)
+  const [taskTitle, setTaskTitle] = useState('')
+  const [taskCategory, setTaskCategory] = useState<'MEDICATION' | 'DRESSING' | 'CHECKLIST' | 'VISIT'>('MEDICATION')
+  const [taskDueLabel, setTaskDueLabel] = useState('')
+  const [savingNote, setSavingNote] = useState(false)
+
+  // Voice-to-text state
+  const [listening, setListening] = useState(false)
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null)
+
+  const loadClinical = useCallback(async () => {
+    if (!patientId) return
     try {
-      const res = await fetch(`/api/patients/${params.id}`)
-      if (res.ok) {
-        const p = await res.json()
-        const mapped: Patient = {
-          id: p.id,
-          fullName: p.fullName,
-          nationalId: p.nationalId,
-          birthDate: p.birthDate || '',
-          gender: p.gender,
-          phoneNumber: p.phoneNumber || '',
-          addressCity: p.addressCity || '',
-          medicalHistory: {
-            underlyingDiseases: JSON.parse(p.medicalHistoryUnderlyingDiseases || '[]'),
-            previousSurgeries: p.medicalHistoryPreviousSurgeries || '',
-            hospitalizationHistory: p.medicalHistoryHospitalization || '',
-            infectiousDiseaseHistory: p.medicalHistoryInfectiousDisease || '',
-          },
-          allergies: {
-            drugAllergies: p.drugAllergies || '',
-            foodAllergies: p.foodAllergies || '',
-          },
-          medications: {
-            currentMedications: p.currentMedications || '',
-            supplements: p.supplements || '',
-          },
-          vitalSigns: {
-            bloodPressure: p.bloodPressure || '',
-            weight: p.weight || '',
-            height: p.height || '',
-            bmi: p.bmi || '',
-          },
-          lifestyle: {
-            smokingAlcohol: p.smokingAlcohol || '',
-            activityLevel: p.activityLevel || '',
-          },
-          createdAt: p.createdAt,
+      const res = await fetch(`/api/patients/${patientId}/clinical`)
+      if (!res.ok) {
+        if (res.status === 403 || res.status === 404) {
+          router.replace('/doctor/patients')
+          return
         }
-        setPatient(mapped)
-        setDietPlans(p.dietPlans || [])
-        setSurgeryGuides((p.surgeryGuides || []).map((g: any) => ({
-          id: g.id,
-          date: g.createdAt,
-          surgeryType: g.surgeryType || '',
-          preOpChecklist: JSON.parse(g.preOp || '[]'),
-          postOpChecklist: JSON.parse(g.postOp || '[]'),
-        })))
-      } else {
-        router.push('/doctor/patients')
+        throw new Error('Failed to load clinical record')
       }
-    } catch (error) {
-      router.push('/doctor/patients')
+      const json: ClinicalResponse = await res.json()
+      setData(json)
+      if (json.galleryItems.length > 0) {
+        setLeftGalleryId((prev) => prev || json.galleryItems[0].id)
+        setRightGalleryId((prev) => prev || (json.galleryItems[1]?.id ?? json.galleryItems[0].id))
+      }
+    } catch {
+      toast({ variant: 'destructive', description: 'خطا در دریافت پرونده بالینی بیمار' })
+    } finally {
+      setLoading(false)
     }
-    setLoading(false)
-  }
+  }, [patientId, router, toast])
 
   useEffect(() => {
-    if (!authLoading && !user) {
-      router.push('/')
+    loadClinical()
+  }, [loadClinical])
+
+  const handleClinicalStatusChange = async (
+    nextStatus: 'ACTIVE' | 'NEEDS_VISIT' | 'COMPLETED',
+  ) => {
+    if (!patientId || updatingStatus) return
+    setUpdatingStatus(true)
+    try {
+      const res = await fetch(`/api/patients/${patientId}/clinical`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clinicalStatus: nextStatus }),
+      })
+      if (!res.ok) throw new Error('Failed')
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              patient: { ...prev.patient, clinicalStatus: nextStatus },
+            }
+          : prev,
+      )
+      toast({ description: 'وضعیت پرونده بیمار به‌روزرسانی شد' })
+    } catch {
+      toast({ variant: 'destructive', description: 'خطا در تغییر وضعیت پرونده' })
+    } finally {
+      setUpdatingStatus(false)
+    }
+  }
+
+  const scrollToComposer = (withAlertMessage = false) => {
+    if (withAlertMessage) {
+      setIsAlertOrder(true)
+    }
+    noteSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    setTimeout(() => noteTextareaRef.current?.focus(), 250)
+  }
+
+  const toggleVoiceInput = () => {
+    if (listening && recognitionRef.current) {
+      recognitionRef.current.stop()
+      setListening(false)
       return
     }
-    if (params.id) {
-      loadPatient()
-    }
-  }, [params.id, user, authLoading, router])
 
-  const handleSaveGuide = async (updatedGuide: SurgeryGuide) => {
-    try {
-      const res = await fetch('/api/surgery-guides', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: updatedGuide.id,
-          surgeryType: updatedGuide.surgeryType,
-          preOp: updatedGuide.preOpChecklist,
-          postOp: updatedGuide.postOpChecklist,
-        }),
+    if (typeof window === 'undefined') return
+    const SpeechRec =
+      (window as unknown as { SpeechRecognition?: new () => SpeechRecognitionLike }).SpeechRecognition ||
+      (window as unknown as { webkitSpeechRecognition?: new () => SpeechRecognitionLike })
+        .webkitSpeechRecognition
+
+    if (!SpeechRec) {
+      toast({
+        variant: 'destructive',
+        description: 'مرورگر شما از تبدیل صوت به متن پشتیبانی نمی‌کند.',
       })
-      if (res.ok) {
-        loadPatient()
+      return
+    }
+
+    const recognition = new SpeechRec()
+    recognition.lang = language === 'en' ? 'en-US' : language === 'ar' ? 'ar-SA' : 'fa-IR'
+    recognition.continuous = true
+    recognition.interimResults = false
+
+    recognition.onresult = (event: SpeechRecognitionEventLike) => {
+      let transcript = ''
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        if (event.results[i]?.isFinal) {
+          transcript += `${event.results[i][0].transcript} `
+        }
       }
-    } catch (error) {
-      console.error('Failed to save guide:', error)
+      if (transcript.trim()) {
+        setNoteContent((prev) => (prev ? `${prev.trim()} ${transcript.trim()}` : transcript.trim()))
+      }
     }
+
+    recognition.onerror = () => {
+      setListening(false)
+    }
+    recognition.onend = () => {
+      setListening(false)
+    }
+
+    recognitionRef.current = recognition
+    recognition.start()
+    setListening(true)
   }
 
-  const handleDietSubmit = async (data: any) => {
-    if (!patient) return
-    setIsGeneratingDiet(true)
+  const handleSaveNote = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!patientId || !noteContent.trim() || savingNote) return
+
+    setSavingNote(true)
     try {
-      const generatedPlan = await generateDietPlanAI(data)
-      await fetch('/api/diet-plans', {
-        method: 'POST',
+      const res = await fetch(`/api/patients/${patientId}/clinical`, {
+        method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          patientId: patient.id,
-          title: `رژیم غذایی ${patient.fullName}`,
-          data: generatedPlan,
+          note: {
+            content: noteContent.trim(),
+            orderInstruction: orderInstruction.trim() || undefined,
+            isAlertOrder,
+            careTask:
+              attachTask && taskTitle.trim()
+                ? {
+                    title: taskTitle.trim(),
+                    category: taskCategory,
+                    dueLabel: taskDueLabel.trim() || undefined,
+                  }
+                : undefined,
+          },
         }),
       })
-      setDietFormOpen(false)
-      toast({ title: 'رژیم غذایی تولید شد', description: 'برنامه غذایی جدید در تاریخچه ذخیره شد.' })
-      loadPatient()
-    } catch (error) {
-      toast({ variant: 'destructive', title: 'خطا', description: 'مشکلی در تولید رژیم پیش آمد.' })
+
+      if (!res.ok) throw new Error('Failed')
+
+      setNoteContent('')
+      setOrderInstruction('')
+      setIsAlertOrder(false)
+      setAttachTask(false)
+      setTaskTitle('')
+      setTaskDueLabel('')
+      toast({ description: 'یادداشت و دستور پیگیری با موفقیت ثبت شد' })
+      await loadClinical()
+    } catch {
+      toast({ variant: 'destructive', description: 'خطا در ثبت یادداشت پزشک' })
     } finally {
-      setIsGeneratingDiet(false)
+      setSavingNote(false)
     }
   }
 
-  if (loading || authLoading) {
+  if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-green-500"></div>
+      <div className="space-y-6">
+        <Skeleton className="h-32 rounded-3xl" />
+        <Skeleton className="h-40 rounded-3xl" />
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <Skeleton className="h-72 rounded-3xl" />
+          <Skeleton className="h-72 rounded-3xl" />
+        </div>
       </div>
     )
   }
 
-  if (!patient) return null
+  if (!data) return null
+
+  const { patient, clinicalSummary, timeline, trendData, galleryItems, doctorNotes, careTasks } = data
+  const pathwayDay =
+    formatRelativePostOpDay(patient.surgeryDate, language) ||
+    patient.surgeryDateLabel ||
+    'پایش عمومی'
+
+  const leftGalleryItem = galleryItems.find((g) => g.id === leftGalleryId) ?? galleryItems[0] ?? null
+  const rightGalleryItem =
+    galleryItems.find((g) => g.id === rightGalleryId) ?? galleryItems[1] ?? galleryItems[0] ?? null
+
+  const priorityBadgeClass =
+    patient.priorityLevel === 'RED'
+      ? 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-900/50'
+      : patient.priorityLevel === 'YELLOW'
+        ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900/50'
+        : 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900/50'
+
+  const priorityLabel =
+    patient.priorityLevel === 'RED'
+      ? 'فوری (قرمز)'
+      : patient.priorityLevel === 'YELLOW'
+        ? 'نیازمند توجه (زرد)'
+        : 'عادی (سبز)'
+
+  const renderGalleryPreview = (item: ClinicalResponse['galleryItems'][number] | null) => {
+    if (!item) {
+      return (
+        <div className="h-64 rounded-2xl border border-dashed border-slate-200 dark:border-white/10 flex items-center justify-center text-sm text-slate-400">
+          موردی برای نمایش وجود ندارد
+        </div>
+      )
+    }
+
+    const isPdf = item.fileType === 'application/pdf' || item.url.startsWith('data:application/pdf')
+
+    return (
+      <div className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-slate-50/50 dark:bg-white/5 p-3 space-y-2.5">
+        <div className="flex items-center justify-between gap-2 text-xs">
+          <span className="font-bold text-slate-800 dark:text-slate-200 truncate">
+            {item.title}
+          </span>
+          <span className="text-slate-500 dark:text-slate-400 shrink-0" dir="ltr">
+            {new Date(item.createdAt).toLocaleString('fa-IR')}
+          </span>
+        </div>
+
+        {isPdf ? (
+          <div className="h-56 rounded-xl bg-white dark:bg-[#0f0f0f] border border-slate-200/80 dark:border-white/10 flex flex-col items-center justify-center gap-2 p-4 text-center">
+            <FileText className="w-8 h-8 stroke-[1.5] text-emerald-600" />
+            <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
+              فایل PDF آزمایش
+            </p>
+            <a
+              href={item.url}
+              download={`lab-${item.id}.pdf`}
+              className="text-xs font-bold text-emerald-600 hover:underline"
+            >
+              دانلود فایل PDF
+            </a>
+          </div>
+        ) : (
+          <div className="relative h-56 rounded-xl overflow-hidden bg-slate-100 dark:bg-black/40 border border-slate-200/60 dark:border-white/10">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={item.url}
+              alt={item.title}
+              className="w-full h-full object-contain"
+            />
+          </div>
+        )}
+
+        {item.meta && (
+          <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed">
+            {item.meta}
+          </p>
+        )}
+      </div>
+    )
+  }
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#0a0a0a] pb-20">
-      <header className="bg-white dark:bg-[#111] border-b border-slate-200 dark:border-slate-800 sticky top-0 z-40">
-        <div className="max-w-7xl mx-auto px-4 h-20 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon" onClick={() => router.back()} className="rounded-xl">
-              <ArrowLeft className="h-6 w-6" />
-            </Button>
-            <div>
-              <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                پرونده الکترونیک
-                <Badge variant="secondary" className="bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400">
-                  {patient.fullName}
-                </Badge>
+    <div className="space-y-6">
+      {/* Back button */}
+      <div>
+        <Button
+          variant="ghost"
+          onClick={() => router.push('/doctor/patients')}
+          className="min-h-11 px-3 rounded-xl gap-2 text-slate-600 dark:text-slate-300"
+        >
+          <BackArrow className="w-4 h-4 stroke-[1.75]" />
+          <span>بازگشت به لیست بیماران</span>
+        </Button>
+      </div>
+
+      {/* Record Header */}
+      <section className="rounded-3xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#0f0f0f] p-5 sm:p-6 space-y-5">
+        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
+                {patient.fullName}
               </h1>
-              <p className="text-xs text-slate-500 font-mono mt-1">ID: {patient.nationalId}</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 text-sm text-slate-500">
-            <Calendar className="h-4 w-4" />
-            <span>تاریخ ثبت: {new Date(patient.createdAt).toLocaleDateString('fa-IR')}</span>
-          </div>
-        </div>
-      </header>
-
-      <main className="max-w-7xl mx-auto px-4 py-8 space-y-8">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <Card className="rounded-3xl border-none shadow-sm bg-white dark:bg-[#151515]">
-            <CardContent className="p-6 flex items-center gap-4">
-              <div className="h-14 w-14 rounded-2xl bg-blue-50 dark:bg-blue-900/20 flex items-center justify-center text-blue-600">
-                <User className="h-7 w-7" />
-              </div>
-              <div>
-                <p className="text-sm text-slate-500">اطلاعات شخصی</p>
-                <p className="font-bold text-lg">
-                  {patient.age || calculateAge(patient.birthDate)} ساله، {patient.gender === 'male' ? 'مرد' : 'زن'}
-                </p>
-                <div className="flex items-center gap-2 text-xs text-slate-400 mt-1">
-                  <MapPin className="h-3 w-3" />
-                  {patient.addressCity}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="rounded-3xl border-none shadow-sm bg-white dark:bg-[#151515]">
-            <CardContent className="p-6 flex items-center gap-4">
-              <div className="h-14 w-14 rounded-2xl bg-green-50 dark:bg-green-900/20 flex items-center justify-center text-green-600">
-                <Activity className="h-7 w-7" />
-              </div>
-              <div>
-                <p className="text-sm text-slate-500">وضعیت جسمانی</p>
-                <div className="flex gap-4 mt-1">
-                  <div>
-                    <span className="text-xs text-slate-400">BMI</span>
-                    <p className="font-bold">{patient.vitalSigns.bmi || '-'}</p>
-                  </div>
-                  <div className="w-px h-8 bg-slate-100 dark:bg-slate-800" />
-                  <div>
-                    <span className="text-xs text-slate-400">وزن</span>
-                    <p className="font-bold">{patient.vitalSigns.weight || '-'} kg</p>
-                  </div>
-                  <div className="w-px h-8 bg-slate-100 dark:bg-slate-800" />
-                  <div>
-                    <span className="text-xs text-slate-400">قد</span>
-                    <p className="font-bold">{patient.vitalSigns.height || '-'} cm</p>
-                  </div>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="rounded-3xl border-none shadow-sm bg-white dark:bg-[#151515]">
-            <CardContent className="p-6 flex items-center gap-4">
-              <div className="h-14 w-14 rounded-2xl bg-purple-50 dark:bg-purple-900/20 flex items-center justify-center text-purple-600">
-                <Phone className="h-7 w-7" />
-              </div>
-              <div>
-                <p className="text-sm text-slate-500">تماس</p>
-                <p className="font-bold text-lg dir-ltr text-right">{patient.phoneNumber}</p>
-                <p className="text-xs text-slate-400 mt-1">شماره همراه</p>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        <Tabs defaultValue="diet-history" className="w-full">
-          <TabsList className="w-full justify-start bg-transparent border-b border-slate-200 dark:border-slate-800 rounded-none p-0 h-auto gap-8">
-            <TabsTrigger value="diet-history" className="rounded-none border-b-2 border-transparent data-[state=active]:border-green-600 data-[state=active]:bg-transparent data-[state=active]:shadow-none py-4 px-2 text-base">
-              تاریخچه رژیم‌ها
-            </TabsTrigger>
-            <TabsTrigger value="medical-history" className="rounded-none border-b-2 border-transparent data-[state=active]:border-green-600 data-[state=active]:bg-transparent data-[state=active]:shadow-none py-4 px-2 text-base">
-              سوابق پزشکی
-            </TabsTrigger>
-            <TabsTrigger value="meds" className="rounded-none border-b-2 border-transparent data-[state=active]:border-green-600 data-[state=active]:bg-transparent data-[state=active]:shadow-none py-4 px-2 text-base">
-              داروها و حساسیت‌ها
-            </TabsTrigger>
-            <TabsTrigger value="surgery-guide" className="rounded-none border-b-2 border-transparent data-[state=active]:border-green-600 data-[state=active]:bg-transparent data-[state=active]:shadow-none py-4 px-2 text-base">
-              Pre-op/Post-op
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="diet-history" className="mt-8 space-y-6">
-            <div className="flex justify-between items-center mb-6">
-              <h2 className="text-xl font-bold flex items-center gap-2">
-                <History className="h-6 w-6 text-green-600" />
-                سوابق رژیم‌های غذایی
-              </h2>
-              <Button 
-                onClick={() => setDietFormOpen(true)}
-                className="bg-green-600 hover:bg-green-700 text-white rounded-2xl h-12 px-6 shadow-lg shadow-green-500/20 gap-2"
+              <span
+                className={cn(
+                  'px-3 py-1 rounded-full text-xs font-bold border',
+                  priorityBadgeClass,
+                )}
               >
-                <Plus className="h-5 w-5" />
-                تولید رژیم جدید
-              </Button>
+                {priorityLabel}
+              </span>
             </div>
 
-            {dietPlans.length > 0 ? (
-              dietPlans.map((plan: any, index: number) => (
-                <Card key={plan.id} className="rounded-3xl border-none shadow-sm bg-white dark:bg-[#151515] overflow-hidden">
-                  <Collapsible>
-                    <CollapsibleTrigger className="w-full">
-                      <div className="p-6 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-white/5 transition-colors">
-                        <div className="flex items-center gap-4">
-                          <div className="h-12 w-12 rounded-xl bg-green-100 dark:bg-green-900/20 flex items-center justify-center text-green-600">
-                            <FileText className="h-6 w-6" />
-                          </div>
-                          <div className="text-right">
-                            <h3 className="font-bold text-lg">برنامه رژیم غذایی هوشمند</h3>
-                            <div className="flex items-center gap-2 text-xs text-slate-500 mt-1">
-                              <Clock className="h-3 w-3" />
-                              {new Date(plan.createdAt).toLocaleDateString('fa-IR')} - ساعت {new Date(plan.createdAt).toLocaleTimeString('fa-IR')}
-                            </div>
-                          </div>
-                        </div>
-                        <ChevronDown className="h-5 w-5 text-slate-400" />
+            <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+              <span>{patient.gender === 'female' ? 'زن' : 'مرد'}</span>
+              {patient.birthDate && <span>• سن/تولد: {patient.birthDate}</span>}
+              {patient.treatmentType && <span>• {patient.treatmentType}</span>}
+              <span className="font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-0.5 rounded-full">
+                {pathwayDay}
+              </span>
+              <span className="inline-flex items-center gap-1 bg-slate-100 dark:bg-white/5 px-2.5 py-0.5 rounded-full">
+                <UserCheck className="w-3.5 h-3.5 stroke-[1.5]" />
+                <span>{patient.isConnected ? 'متصل به حساب بیمار' : 'در انتظار اتصال بیمار'}</span>
+              </span>
+              <span className="bg-slate-100 dark:bg-white/5 px-2.5 py-0.5 rounded-full uppercase">
+                {patient.patientLanguage}
+              </span>
+            </div>
+          </div>
+
+          {/* Quick Actions */}
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => scrollToComposer(false)}
+              className="min-h-11 rounded-xl gap-2"
+            >
+              <NotebookPen className="w-4 h-4 stroke-[1.5]" />
+              <span>ثبت یادداشت</span>
+            </Button>
+
+            <Button
+              type="button"
+              onClick={() => scrollToComposer(true)}
+              className="min-h-11 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white gap-2"
+            >
+              <MessageSquarePlus className="w-4 h-4 stroke-[1.75]" />
+              <span>ارسال پیام به بیمار</span>
+            </Button>
+
+            <Select
+              value={patient.clinicalStatus}
+              disabled={updatingStatus}
+              onValueChange={(val) =>
+                handleClinicalStatusChange(val as 'ACTIVE' | 'NEEDS_VISIT' | 'COMPLETED')
+              }
+            >
+              <SelectTrigger className="min-h-11 w-44 rounded-xl border-slate-200/80 dark:border-white/10">
+                <SelectValue placeholder="تغییر وضعیت پرونده" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ACTIVE">وضعیت: فعال</SelectItem>
+                <SelectItem value="NEEDS_VISIT">وضعیت: نیاز به ویزیت</SelectItem>
+                <SelectItem value="COMPLETED">وضعیت: تکمیل‌شده</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+      </section>
+
+      {/* Automated Clinical Summary Box */}
+      <section className="rounded-3xl border border-emerald-200/80 dark:border-emerald-900/40 bg-emerald-50/50 dark:bg-emerald-950/15 p-5 sm:p-6 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+            <Sparkles className="w-4 h-4 stroke-[1.75] text-emerald-600" />
+            <span>خلاصه وضعیت بالینی بیمار</span>
+          </h2>
+          <span className="text-xs font-semibold text-emerald-800 dark:text-emerald-300 bg-white dark:bg-[#0f0f0f] border border-emerald-200/80 dark:border-emerald-900/50 px-3 py-1 rounded-full">
+            {clinicalSummary.safetyBadge}
+          </span>
+        </div>
+
+        <ul className="space-y-1.5 text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
+          {clinicalSummary.lines.map((line, idx) => (
+            <li key={idx} className="flex items-start gap-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mt-2 shrink-0" />
+              <span>{line}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {/* Trend Chart + Side-by-Side Comparison Gallery */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Interactive Recharts Trend Chart */}
+        <section className="rounded-3xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#0f0f0f] p-5 sm:p-6 space-y-4">
+          <h2 className="text-lg font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+            <Activity className="w-5 h-5 stroke-[1.5] text-emerald-600" />
+            <span>روند درد، تب و علائم روزانه</span>
+          </h2>
+
+          {trendData.length === 0 ? (
+            <div className="h-64 rounded-2xl border border-dashed border-slate-200 dark:border-white/10 flex items-center justify-center text-sm text-slate-400">
+              هنوز داده چک‌این روزانه‌ای برای رسم نمودار ثبت نشده است.
+            </div>
+          ) : (
+            <div className="h-64 w-full" dir="ltr">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={trendData} margin={{ top: 10, right: 16, left: -12, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.2} />
+                  <XAxis dataKey="dateLabel" tick={{ fontSize: 11 }} />
+                  <YAxis yAxisId="left" domain={[0, 10]} tick={{ fontSize: 11 }} />
+                  <YAxis
+                    yAxisId="right"
+                    orientation="right"
+                    domain={[35, 42]}
+                    tick={{ fontSize: 11 }}
+                  />
+                  <Tooltip />
+                  <Legend />
+                  <Line
+                    yAxisId="left"
+                    type="monotone"
+                    dataKey="painScore"
+                    name="شدت درد (۰-۱۰)"
+                    stroke="#ef4444"
+                    strokeWidth={2}
+                    dot={{ r: 3 }}
+                  />
+                  <Line
+                    yAxisId="left"
+                    type="monotone"
+                    dataKey="symptomCount"
+                    name="تعداد علائم"
+                    stroke="#f59e0b"
+                    strokeWidth={2}
+                    dot={{ r: 3 }}
+                  />
+                  <Line
+                    yAxisId="right"
+                    type="monotone"
+                    dataKey="temperature"
+                    name="دمای بدن (°C)"
+                    stroke="#10b981"
+                    strokeWidth={2}
+                    connectNulls
+                    dot={{ r: 3 }}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </section>
+
+        {/* Side-by-Side Comparison Gallery */}
+        <section className="rounded-3xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#0f0f0f] p-5 sm:p-6 space-y-4">
+          <h2 className="text-lg font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+            <ImageIcon className="w-5 h-5 stroke-[1.5] text-emerald-600" />
+            <span>مقایسه هم‌زمان تصاویر زخم و برگه‌های آزمایش</span>
+          </h2>
+
+          {galleryItems.length === 0 ? (
+            <div className="h-64 rounded-2xl border border-dashed border-slate-200 dark:border-white/10 flex items-center justify-center text-sm text-slate-400">
+              هنوز تصویر یا برگه آزمایشی برای این بیمار ثبت نشده است.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-2.5">
+                <Select value={leftGalleryId} onValueChange={setLeftGalleryId}>
+                  <SelectTrigger className="min-h-11 rounded-xl text-xs">
+                    <SelectValue placeholder="انتخاب مورد اول" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {galleryItems.map((item) => (
+                      <SelectItem key={item.id} value={item.id}>
+                        {item.title} — {new Date(item.createdAt).toLocaleDateString('fa-IR')}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {renderGalleryPreview(leftGalleryItem)}
+              </div>
+
+              <div className="space-y-2.5">
+                <Select value={rightGalleryId} onValueChange={setRightGalleryId}>
+                  <SelectTrigger className="min-h-11 rounded-xl text-xs">
+                    <SelectValue placeholder="انتخاب مورد دوم" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {galleryItems.map((item) => (
+                      <SelectItem key={item.id} value={item.id}>
+                        {item.title} — {new Date(item.createdAt).toLocaleDateString('fa-IR')}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {renderGalleryPreview(rightGalleryItem)}
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Timeline + Doctor Notes & Follow-Up Orders */}
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">
+        {/* Care Pathway Timeline */}
+        <section className="lg:col-span-3 rounded-3xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#0f0f0f] p-5 sm:p-6 space-y-4">
+          <h2 className="text-lg font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+            <CalendarClock className="w-5 h-5 stroke-[1.5] text-emerald-600" />
+            <span>تایم‌لاین مسیر مراقبت و رویدادها</span>
+          </h2>
+
+          {timeline.length === 0 ? (
+            <p className="text-sm text-slate-500 dark:text-slate-400 py-6 text-center">
+              هنوز رویدادی در تایم‌لاین این بیمار ثبت نشده است.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {timeline.map((event) => {
+                const Icon =
+                  event.type === 'LAB_TEST'
+                    ? FlaskConical
+                    : event.type === 'DOCTOR_NOTE'
+                      ? NotebookPen
+                      : event.type === 'CARE_TASK'
+                        ? ClipboardCheck
+                        : Activity
+                return (
+                  <div
+                    key={event.id}
+                    className={cn(
+                      'rounded-2xl border p-4 flex items-start gap-3.5',
+                      event.isUrgent
+                        ? 'border-red-200/80 dark:border-red-900/50 bg-red-50/30 dark:bg-red-950/15'
+                        : 'border-slate-200/80 dark:border-white/10 bg-slate-50/40 dark:bg-white/5',
+                    )}
+                  >
+                    <div
+                      className={cn(
+                        'w-9 h-9 rounded-xl flex items-center justify-center shrink-0',
+                        event.isUrgent
+                          ? 'bg-red-100 text-red-600 dark:bg-red-950/50 dark:text-red-400'
+                          : 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400',
+                      )}
+                    >
+                      <Icon className="w-4 h-4 stroke-[1.75]" />
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                          {event.title}
+                        </h3>
+                        <span className="text-xs text-slate-500 dark:text-slate-400">
+                          {formatRelativeTimestamp(event.createdAt, language)}
+                        </span>
                       </div>
-                    </CollapsibleTrigger>
-                    <CollapsibleContent>
-                      <div className="p-6 pt-0 border-t border-slate-100 dark:border-slate-800">
-                        {(() => {
-                          const planData = typeof plan.data === 'string' ? JSON.parse(plan.data) : plan.data
-                          return (
-                            <>
-                              {planData.postOp && (
-                                <div className="mt-6">
-                                  <Badge variant="outline" className="mb-4">رژیم بعد از عمل</Badge>
-                                  <DietPlan data={planData.postOp} patientName={patient.fullName} type="postOp" />
-                                </div>
-                              )}
-                              {planData.preOp && (
-                                <div className="mt-8 pt-8 border-t border-dashed border-slate-200 dark:border-slate-800">
-                                  <Badge variant="outline" className="mb-4">رژیم قبل از عمل</Badge>
-                                  <DietPlan data={planData.preOp} patientName={patient.fullName} type="preOp" />
-                                </div>
-                              )}
-                            </>
-                          )
-                        })()}
-                      </div>
-                    </CollapsibleContent>
-                  </Collapsible>
-                </Card>
-              ))
-            ) : (
-              <div className="text-center py-20 bg-white dark:bg-[#151515] rounded-3xl border-2 border-dashed border-slate-200 dark:border-slate-800">
-                <div className="h-20 w-20 bg-slate-50 dark:bg-slate-800 rounded-full flex items-center justify-center mx-auto mb-4 text-slate-400">
-                  <History className="h-10 w-10" />
+                      <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                        {event.description}
+                      </p>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* Doctor Notes & Follow-Up Orders */}
+        <section
+          ref={noteSectionRef}
+          className="lg:col-span-2 rounded-3xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#0f0f0f] p-5 sm:p-6 space-y-5"
+        >
+          <h2 className="text-lg font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+            <NotebookPen className="w-5 h-5 stroke-[1.5] text-emerald-600" />
+            <span>یادداشت پزشک و دستورات پیگیری</span>
+          </h2>
+
+          <form onSubmit={handleSaveNote} className="space-y-4">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="doctor-note-content">متن یادداشت بالینی</Label>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={toggleVoiceInput}
+                  className={cn(
+                    'min-h-11 px-3 rounded-xl gap-1.5 text-xs',
+                    listening && 'border-red-400 text-red-600 bg-red-50 dark:bg-red-950/30',
+                  )}
+                >
+                  {listening ? (
+                    <>
+                      <MicOff className="w-3.5 h-3.5 stroke-[1.75]" />
+                      <span>توقف ضبط</span>
+                    </>
+                  ) : (
+                    <>
+                      <Mic className="w-3.5 h-3.5 stroke-[1.75]" />
+                      <span>تبدیل صوت به متن</span>
+                    </>
+                  )}
+                </Button>
+              </div>
+              <Textarea
+                id="doctor-note-content"
+                ref={noteTextareaRef}
+                required
+                rows={3}
+                value={noteContent}
+                onChange={(e) => setNoteContent(e.target.value)}
+                placeholder="ارزیابی بالینی، تغییر دوز دارو یا توصیه مراقبتی..."
+                className="rounded-2xl"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="doctor-order-instruction">دستور یا پیام مستقیم به بیمار (اختیاری)</Label>
+              <Input
+                id="doctor-order-instruction"
+                value={orderInstruction}
+                onChange={(e) => setOrderInstruction(e.target.value)}
+                placeholder="مثلاً: لطفاً فردا صبح عکس جدید از محل پانسمان ارسال کنید"
+                className="min-h-11 rounded-xl"
+              />
+            </div>
+
+            <label className="flex items-center gap-2.5 cursor-pointer select-none min-h-11">
+              <Checkbox
+                checked={isAlertOrder}
+                onCheckedChange={(checked) => setIsAlertOrder(Boolean(checked))}
+              />
+              <span className="text-sm font-medium text-slate-700 dark:text-slate-300 inline-flex items-center gap-1.5">
+                <ShieldAlert className="w-4 h-4 stroke-[1.5] text-red-500" />
+                <span>ارسال به‌عنوان دستور / هشدار مهم برای بیمار</span>
+              </span>
+            </label>
+
+            <label className="flex items-center gap-2.5 cursor-pointer select-none min-h-11">
+              <Checkbox
+                checked={attachTask}
+                onCheckedChange={(checked) => setAttachTask(Boolean(checked))}
+              />
+              <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                افزودن یک وظیفه / یادآور جدید به چک‌لیست بیمار
+              </span>
+            </label>
+
+            {attachTask && (
+              <div className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-slate-50/70 dark:bg-white/5 p-3.5 space-y-3">
+                <Input
+                  value={taskTitle}
+                  onChange={(e) => setTaskTitle(e.target.value)}
+                  placeholder="عنوان وظیفه (مثلاً: تعویض پانسمان)"
+                  className="min-h-11 rounded-xl bg-white dark:bg-[#0f0f0f]"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <Select
+                    value={taskCategory}
+                    onValueChange={(v) =>
+                      setTaskCategory(v as 'MEDICATION' | 'DRESSING' | 'CHECKLIST' | 'VISIT')
+                    }
+                  >
+                    <SelectTrigger className="min-h-11 rounded-xl bg-white dark:bg-[#0f0f0f]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="MEDICATION">دارو</SelectItem>
+                      <SelectItem value="DRESSING">پانسمان</SelectItem>
+                      <SelectItem value="CHECKLIST">چک‌لیست</SelectItem>
+                      <SelectItem value="VISIT">ویزیت</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Input
+                    value={taskDueLabel}
+                    onChange={(e) => setTaskDueLabel(e.target.value)}
+                    placeholder="زمان (مثلاً: امشب ساعت ۲۱)"
+                    className="min-h-11 rounded-xl bg-white dark:bg-[#0f0f0f]"
+                  />
                 </div>
-                <p className="text-slate-500 text-lg font-medium">هنوز هیچ رژیم غذایی برای این بیمار ثبت نشده است.</p>
               </div>
             )}
-          </TabsContent>
 
-          <TabsContent value="medical-history" className="mt-8">
-            <Card className="rounded-3xl border-none shadow-sm bg-white dark:bg-[#151515]">
-              <CardHeader>
-                <CardTitle>سوابق پزشکی</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                <div>
-                  <h4 className="text-sm font-bold text-slate-500 mb-3">بیماری‌های زمینه‌ای</h4>
-                  <div className="flex flex-wrap gap-2">
-                    {patient.medicalHistory.underlyingDiseases.length > 0 ? (
-                      patient.medicalHistory.underlyingDiseases.map(d => (
-                        <Badge key={d} variant="secondary" className="px-3 py-1.5">{d}</Badge>
-                      ))
-                    ) : (
-                      <span className="text-sm text-slate-400">موردی ثبت نشده</span>
-                    )}
+            <Button
+              type="submit"
+              disabled={savingNote || !noteContent.trim()}
+              className="w-full min-h-11 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold gap-2"
+            >
+              <Send className="w-4 h-4 stroke-[1.75]" />
+              <span>{savingNote ? 'در حال ثبت...' : 'ثبت یادداشت و ارسال'}</span>
+            </Button>
+          </form>
+
+          {/* Action History */}
+          <div className="pt-4 border-t border-slate-100 dark:border-white/10 space-y-3">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+              تاریخچه یادداشت‌ها و وظایف ({doctorNotes.length + careTasks.length})
+            </h3>
+            <div className="space-y-2.5 max-h-80 overflow-y-auto pe-1">
+              {doctorNotes.map((note) => (
+                <div
+                  key={note.id}
+                  className={cn(
+                    'rounded-2xl border p-3 space-y-1 text-xs',
+                    note.isAlertOrder
+                      ? 'border-red-200/80 dark:border-red-900/50 bg-red-50/40 dark:bg-red-950/15'
+                      : 'border-slate-200/80 dark:border-white/10 bg-slate-50/50 dark:bg-white/5',
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-2 text-slate-500 dark:text-slate-400">
+                    <span className="font-semibold text-slate-800 dark:text-slate-200">
+                      {note.doctorName || 'پزشک معالج'}
+                    </span>
+                    <span>{formatRelativeTimestamp(note.createdAt, language)}</span>
                   </div>
+                  <p className="text-slate-700 dark:text-slate-200 leading-relaxed">{note.content}</p>
+                  {note.orderInstruction && (
+                    <p className="text-emerald-700 dark:text-emerald-300 font-semibold">
+                      دستور: {note.orderInstruction}
+                    </p>
+                  )}
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="p-4 bg-slate-50 dark:bg-slate-900/50 rounded-2xl">
-                    <h4 className="text-sm font-bold text-slate-500 mb-2">سوابق جراحی</h4>
-                    <p className="text-sm leading-relaxed">{patient.medicalHistory.previousSurgeries || 'موردی ثبت نشده'}</p>
+              ))}
+
+              {careTasks.map((task) => (
+                <div
+                  key={task.id}
+                  className="rounded-2xl border border-slate-200/80 dark:border-white/10 p-3 flex items-center justify-between gap-2 text-xs"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <CheckCircle2
+                      className={cn(
+                        'w-4 h-4 shrink-0',
+                        task.completed ? 'text-emerald-600' : 'text-slate-300 dark:text-slate-600',
+                      )}
+                    />
+                    <span className="truncate font-medium text-slate-800 dark:text-slate-200">
+                      {task.title}
+                    </span>
                   </div>
-                  <div className="p-4 bg-slate-50 dark:bg-slate-900/50 rounded-2xl">
-                    <h4 className="text-sm font-bold text-slate-500 mb-2">سوابق بستری</h4>
-                    <p className="text-sm leading-relaxed">{patient.medicalHistory.hospitalizationHistory || 'موردی ثبت نشده'}</p>
-                  </div>
+                  {task.dueLabel && (
+                    <span className="text-slate-500 dark:text-slate-400 shrink-0">
+                      {task.dueLabel}
+                    </span>
+                  )}
                 </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="meds" className="mt-8">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <Card className="rounded-3xl border-none shadow-sm bg-white dark:bg-[#151515]">
-                <CardHeader className="flex flex-row items-center gap-3">
-                  <div className="p-2 bg-blue-50 dark:bg-blue-900/20 rounded-xl text-blue-600">
-                    <Pill className="h-5 w-5" />
-                  </div>
-                  <CardTitle className="text-lg">داروها و مکمل‌ها</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-6">
-                  <div>
-                    <h4 className="text-sm font-bold text-slate-500 mb-2">داروهای فعلی</h4>
-                    <p className="text-sm bg-slate-50 dark:bg-slate-900/50 p-4 rounded-2xl min-h-[80px]">
-                      {patient.medications.currentMedications || 'موردی ثبت نشده'}
-                    </p>
-                  </div>
-                  <div>
-                    <h4 className="text-sm font-bold text-slate-500 mb-2">مکمل‌ها</h4>
-                    <p className="text-sm bg-slate-50 dark:bg-slate-900/50 p-4 rounded-2xl min-h-[80px]">
-                      {patient.medications.supplements || 'موردی ثبت نشده'}
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card className="rounded-3xl border-none shadow-sm bg-white dark:bg-[#151515]">
-                <CardHeader className="flex flex-row items-center gap-3">
-                  <div className="p-2 bg-red-50 dark:bg-red-900/20 rounded-xl text-red-600">
-                    <AlertTriangle className="h-5 w-5" />
-                  </div>
-                  <CardTitle className="text-lg">حساسیت‌ها</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-6">
-                  <div>
-                    <h4 className="text-sm font-bold text-slate-500 mb-2">حساسیت دارویی</h4>
-                    <p className="text-sm bg-red-50/50 dark:bg-red-900/10 p-4 rounded-2xl min-h-[80px] text-red-800 dark:text-red-300">
-                      {patient.allergies.drugAllergies || 'موردی ثبت نشده'}
-                    </p>
-                  </div>
-                  <div>
-                    <h4 className="text-sm font-bold text-slate-500 mb-2">حساسیت غذایی</h4>
-                    <p className="text-sm bg-red-50/50 dark:bg-red-900/10 p-4 rounded-2xl min-h-[80px] text-red-800 dark:text-red-300">
-                      {patient.allergies.foodAllergies || 'موردی ثبت نشده'}
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
+              ))}
             </div>
-          </TabsContent>
-
-          <TabsContent value="surgery-guide" className="mt-8">
-            <SurgeryGuideSection 
-              patient={patient} 
-              existingGuides={surgeryGuides} 
-              onSave={handleSaveGuide}
-            />
-          </TabsContent>
-        </Tabs>
-      </main>
-
-      <SurgeryDietForm 
-        isOpen={dietFormOpen} 
-        onClose={() => setDietFormOpen(false)} 
-        onSubmit={handleDietSubmit}
-        initialData={patient}
-        isLoading={isGeneratingDiet}
-      />
+          </div>
+        </section>
+      </div>
     </div>
   )
 }

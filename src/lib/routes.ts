@@ -12,5 +12,5 @@ export function getPostAuthRedirectPath(
   const role = normalizeRole(user.role)
   if (role === 'DOCTOR') return '/doctor'
   if (role === 'ADMIN') return '/admin'
-  return '/chat'
+  return '/patient'
 }

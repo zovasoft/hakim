@@ -1,426 +1,578 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
-import { useUser } from '@/context/user-context'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Badge } from '@/components/ui/badge'
-import { useToast } from '@/hooks/use-toast'
-import { useTheme } from 'next-themes'
-import { BrandLogo } from '@/components/brand-logo'
+import React, { useCallback, useEffect, useState } from 'react'
 import {
+  Bell,
   Building2,
   Clock,
-  LogOut,
   MapPin,
-  MessageSquare,
-  Moon,
   Pencil,
   Plus,
   Save,
   Stethoscope,
-  Sun,
   Trash2,
-  Users,
   X,
 } from 'lucide-react'
+import { useUser } from '@/context/user-context'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { Switch } from '@/components/ui/switch'
+import { Skeleton } from '@/components/ui/skeleton'
+import { useToast } from '@/hooks/use-toast'
+import { cn } from '@/lib/utils'
 
-interface DoctorLocation {
+interface DoctorLocationItem {
   id: string
   clinicName: string
   address: string
   workingHours?: string | null
-  createdAt: string
 }
 
-interface LocationDraft {
-  clinicName: string
-  address: string
-  workingHours: string
-}
-
-const emptyDraft: LocationDraft = { clinicName: '', address: '', workingHours: '' }
+const LANGUAGE_OPTIONS = [
+  { code: 'fa', label: 'فارسی' },
+  { code: 'ar', label: 'العربية' },
+  { code: 'en', label: 'English' },
+] as const
 
 export default function DoctorProfilePage() {
-  const { theme, setTheme } = useTheme()
-  const [mounted, setMounted] = useState(false)
-  const { user, profile, refreshUser, logout, authLoading } = useUser()
-  const router = useRouter()
+  const { refreshUser } = useUser()
   const { toast } = useToast()
 
-  const [locations, setLocations] = useState<DoctorLocation[]>([])
-  const [draft, setDraft] = useState<LocationDraft>(emptyDraft)
-  const [editingId, setEditingId] = useState<string | null>(null)
-  const [savingLocations, setSavingLocations] = useState(false)
-  const [basic, setBasic] = useState({ firstName: '', lastName: '', phone: '', specialization: '', department: '' })
-  const [savingBasic, setSavingBasic] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [savingProfile, setSavingProfile] = useState(false)
+  const [savingAlerts, setSavingAlerts] = useState(false)
 
-  useEffect(() => { setMounted(true) }, [])
+  // Basic identity state
+  const [firstName, setFirstName] = useState('')
+  const [lastName, setLastName] = useState('')
+  const [specialization, setSpecialization] = useState('')
+  const [medicalCouncilId, setMedicalCouncilId] = useState('')
+  const [phone, setPhone] = useState('')
+  const [department, setDepartment] = useState('')
+  const [bio, setBio] = useState('')
+  const [workingLanguages, setWorkingLanguages] = useState<string[]>(['fa'])
 
-  useEffect(() => {
-    if (!authLoading && (!user || profile?.role !== 'DOCTOR')) {
-      router.push('/')
-    }
-  }, [user, profile, authLoading, router])
+  // Notification preferences state
+  const [urgentRedInApp, setUrgentRedInApp] = useState(true)
+  const [urgentRedSms, setUrgentRedSms] = useState(true)
+  const [dailySummaryEnabled, setDailySummaryEnabled] = useState(true)
+  const [dailySummaryTime, setDailySummaryTime] = useState('20:00')
 
-  useEffect(() => {
-    if (profile) {
-      setBasic({
-        firstName: profile.firstName ?? '',
-        lastName: profile.lastName ?? '',
-        phone: profile.phone ?? '',
-        specialization: profile.specialization ?? '',
-        department: profile.department ?? '',
-      })
-    }
-  }, [profile])
+  // Workplaces state
+  const [locations, setLocations] = useState<DoctorLocationItem[]>([])
+  const [editingLocationId, setEditingLocationId] = useState<string | null>(null)
+  const [clinicName, setClinicName] = useState('')
+  const [address, setAddress] = useState('')
+  const [workingHours, setWorkingHours] = useState('')
+  const [savingLocation, setSavingLocation] = useState(false)
 
-  const loadLocations = async () => {
+  const loadDoctorProfile = useCallback(async () => {
+    setLoading(true)
     try {
-      const res = await fetch('/api/doctor/locations')
-      if (res.ok) setLocations(await res.json())
-    } catch (err) {
-      console.error('[profile] Failed to load locations:', err)
-    }
-  }
-
-  useEffect(() => {
-    if (user && profile?.role === 'DOCTOR') loadLocations()
-  }, [user, profile])
-
-  const handleAddLocation = async () => {
-    if (!draft.clinicName.trim() || !draft.address.trim()) {
-      toast({ variant: 'destructive', title: 'خطا', description: 'نام مطب و آدرس الزامی است.' })
-      return
-    }
-    setSavingLocations(true)
-    try {
-      const res = await fetch('/api/doctor/locations', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(draft),
-      })
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}))
-        toast({ variant: 'destructive', title: 'خطا', description: data.error || 'ثبت محل کار ممکن نشد.' })
-        return
+      const res = await fetch('/api/doctor/profile')
+      if (!res.ok) throw new Error('Failed')
+      const data = await res.json()
+      const p = data.profile
+      if (p) {
+        setFirstName(p.firstName ?? '')
+        setLastName(p.lastName ?? '')
+        setSpecialization(p.specialization ?? '')
+        setMedicalCouncilId(p.medicalCouncilId ?? '')
+        setPhone(p.phone ?? '')
+        setDepartment(p.department ?? '')
+        setBio(p.bio ?? '')
+        setWorkingLanguages(Array.isArray(p.workingLanguages) ? p.workingLanguages : ['fa'])
+        if (p.alertPreferences) {
+          setUrgentRedInApp(Boolean(p.alertPreferences.urgentRedInApp))
+          setUrgentRedSms(Boolean(p.alertPreferences.urgentRedSms))
+          setDailySummaryEnabled(Boolean(p.alertPreferences.dailySummaryEnabled))
+          setDailySummaryTime(p.alertPreferences.dailySummaryTime || '20:00')
+        }
       }
-      const created = await res.json()
-      setLocations((prev) => [...prev, created])
-      setDraft(emptyDraft)
-      toast({ title: 'محل کار اضافه شد' })
+      setLocations(Array.isArray(data.locations) ? data.locations : [])
     } catch {
-      toast({ variant: 'destructive', title: 'خطا', description: 'ارتباط با سرور برقرار نشد.' })
+      toast({ variant: 'destructive', description: 'خطا در بارگذاری اطلاعات پروفایل' })
     } finally {
-      setSavingLocations(false)
+      setLoading(false)
+    }
+  }, [toast])
+
+  useEffect(() => {
+    loadDoctorProfile()
+  }, [loadDoctorProfile])
+
+  const toggleWorkingLang = (code: string) => {
+    setWorkingLanguages((prev) =>
+      prev.includes(code)
+        ? prev.length > 1
+          ? prev.filter((c) => c !== code)
+          : prev
+        : [...prev, code],
+    )
+  }
+
+  const handleSaveIdentity = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (savingProfile) return
+    setSavingProfile(true)
+    try {
+      const res = await fetch('/api/doctor/profile', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          firstName,
+          lastName,
+          specialization,
+          medicalCouncilId,
+          phone,
+          department,
+          bio,
+          workingLanguages,
+        }),
+      })
+      if (!res.ok) throw new Error('Failed')
+      await refreshUser()
+      toast({ description: 'اطلاعات هویتی و تخصصی پزشک ذخیره شد' })
+    } catch {
+      toast({ variant: 'destructive', description: 'خطا در ذخیره اطلاعات پروفایل' })
+    } finally {
+      setSavingProfile(false)
     }
   }
 
-  const handleUpdateLocation = async (id: string, draftData: LocationDraft) => {
-    setSavingLocations(true)
+  const handleSaveAlertPreferences = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (savingAlerts) return
+    setSavingAlerts(true)
     try {
-      const res = await fetch(`/api/doctor/locations/${id}`, {
+      const res = await fetch('/api/doctor/profile', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(draftData),
+        body: JSON.stringify({
+          alertPreferences: {
+            urgentRedInApp,
+            urgentRedSms,
+            dailySummaryEnabled,
+            dailySummaryTime,
+          },
+        }),
       })
-      if (!res.ok) {
-        toast({ variant: 'destructive', title: 'خطا', description: 'ویرایش ممکن نشد.' })
-        return
-      }
-      const updated = await res.json()
-      setLocations((prev) => prev.map((l) => (l.id === id ? updated : l)))
-      setEditingId(null)
-      toast({ title: 'ذخیره شد' })
+      if (!res.ok) throw new Error('Failed')
+      toast({ description: 'تنظیمات اطلاع‌رسانی ذخیره شد' })
     } catch {
-      toast({ variant: 'destructive', title: 'خطا', description: 'ارتباط با سرور برقرار نشد.' })
+      toast({ variant: 'destructive', description: 'خطا در ذخیره تنظیمات اطلاع‌رسانی' })
     } finally {
-      setSavingLocations(false)
+      setSavingAlerts(false)
+    }
+  }
+
+  const resetLocationForm = () => {
+    setEditingLocationId(null)
+    setClinicName('')
+    setAddress('')
+    setWorkingHours('')
+  }
+
+  const handleEditLocation = (loc: DoctorLocationItem) => {
+    setEditingLocationId(loc.id)
+    setClinicName(loc.clinicName)
+    setAddress(loc.address)
+    setWorkingHours(loc.workingHours || '')
+  }
+
+  const handleSaveLocation = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!clinicName.trim() || !address.trim() || savingLocation) return
+
+    setSavingLocation(true)
+    try {
+      const url = editingLocationId
+        ? `/api/doctor/locations/${editingLocationId}`
+        : '/api/doctor/locations'
+      const method = editingLocationId ? 'PATCH' : 'POST'
+
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          clinicName: clinicName.trim(),
+          address: address.trim(),
+          workingHours: workingHours.trim(),
+        }),
+      })
+
+      if (!res.ok) throw new Error('Failed')
+
+      toast({
+        description: editingLocationId ? 'محل کار به‌روزرسانی شد' : 'محل کار جدید اضافه شد',
+      })
+      resetLocationForm()
+      await loadDoctorProfile()
+    } catch {
+      toast({ variant: 'destructive', description: 'خطا در ذخیره محل کار' })
+    } finally {
+      setSavingLocation(false)
     }
   }
 
   const handleDeleteLocation = async (id: string) => {
     try {
       const res = await fetch(`/api/doctor/locations/${id}`, { method: 'DELETE' })
-      if (!res.ok) {
-        toast({ variant: 'destructive', title: 'خطا', description: 'حذف ممکن نشد.' })
-        return
-      }
-      setLocations((prev) => prev.filter((l) => l.id !== id))
-      if (editingId === id) setEditingId(null)
-      toast({ title: 'محل کار حذف شد' })
+      if (!res.ok) throw new Error('Failed')
+      toast({ description: 'محل کار حذف شد' })
+      if (editingLocationId === id) resetLocationForm()
+      await loadDoctorProfile()
     } catch {
-      toast({ variant: 'destructive', title: 'خطا', description: 'ارتباط با سرور برقرار نشد.' })
+      toast({ variant: 'destructive', description: 'خطا در حذف محل کار' })
     }
   }
 
-  const handleSaveBasic = async () => {
-    setSavingBasic(true)
-    try {
-      const res = await fetch('/api/profile', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ role: 'DOCTOR', ...basic }),
-      })
-      if (!res.ok) {
-        toast({ variant: 'destructive', title: 'خطا', description: 'ذخیره اطلاعات ممکن نشد.' })
-        return
-      }
-      await refreshUser()
-      toast({ title: 'اطلاعات ذخیره شد' })
-    } catch {
-      toast({ variant: 'destructive', title: 'خطا', description: 'ارتباط با سرور برقرار نشد.' })
-    } finally {
-      setSavingBasic(false)
-    }
-  }
-
-  if (authLoading || !user || profile?.role !== 'DOCTOR') {
+  if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-green-500" />
+      <div className="space-y-6">
+        <Skeleton className="h-64 rounded-3xl" />
+        <Skeleton className="h-64 rounded-3xl" />
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-white dark:bg-[#0a0a0a] flex" dir="rtl">
-      {/* Sidebar */}
-      <aside className="w-20 md:w-72 bg-slate-50/50 dark:bg-[#0c0c0c]/50 backdrop-blur-2xl border-l border-slate-200/60 dark:border-white/5 flex flex-col sticky top-0 h-screen z-50">
-        <div className="p-4 md:p-6 flex flex-col h-full">
-          <div className="flex flex-col items-center md:items-start mb-10 px-2">
-            <div className="flex items-center gap-3">
-              <BrandLogo size="lg" />
-              <span className="hidden md:inline font-nastaliq text-2xl text-slate-900 dark:text-white drop-shadow-sm">حکیم</span>
+    <div className="space-y-6">
+      <div className="space-y-1">
+        <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
+          پروفایل و محل‌های کار پزشک
+        </h1>
+        <p className="text-sm sm:text-base text-slate-500 dark:text-slate-400">
+          مدیریت مشخصات حرفه‌ای، کلینیک‌ها و تنظیمات دریافت هشدارهای فوری
+        </p>
+      </div>
+
+      {/* Card 1: Basic Identity Card */}
+      <section className="rounded-3xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#0f0f0f] p-5 sm:p-6 space-y-5">
+        <h2 className="text-lg font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+          <Stethoscope className="w-5 h-5 stroke-[1.5] text-emerald-600" />
+          <span>مشخصات هویتی و حرفه‌ای</span>
+        </h2>
+
+        <form onSubmit={handleSaveIdentity} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="doc-firstName">نام</Label>
+              <Input
+                id="doc-firstName"
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+                className="min-h-11 rounded-xl"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="doc-lastName">نام خانوادگی</Label>
+              <Input
+                id="doc-lastName"
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+                className="min-h-11 rounded-xl"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="doc-specialty">تخصص</Label>
+              <Input
+                id="doc-specialty"
+                value={specialization}
+                onChange={(e) => setSpecialization(e.target.value)}
+                placeholder="مثلاً: جراح پلاستیک و زیبایی"
+                className="min-h-11 rounded-xl"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="doc-council">شماره نظام پزشکی</Label>
+              <Input
+                id="doc-council"
+                dir="ltr"
+                value={medicalCouncilId}
+                onChange={(e) => setMedicalCouncilId(e.target.value)}
+                placeholder="e.g. 123456"
+                className="min-h-11 rounded-xl"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="doc-phone">شماره تماس مطب / منشی</Label>
+              <Input
+                id="doc-phone"
+                dir="ltr"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                className="min-h-11 rounded-xl"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="doc-dept">بخش / کلینیک اصلی</Label>
+              <Input
+                id="doc-dept"
+                value={department}
+                onChange={(e) => setDepartment(e.target.value)}
+                className="min-h-11 rounded-xl"
+              />
             </div>
           </div>
 
-          <nav className="flex-1 space-y-2">
-            <Button variant="ghost" className="w-full justify-start gap-4 h-14 rounded-2xl text-slate-600 dark:text-slate-400 hover:bg-white dark:hover:bg-white/5 hover:text-green-600 dark:hover:text-green-400 transition-all duration-300 group px-4" onClick={() => router.push('/doctor/patients')}>
-              <Users className="h-5 w-5 stroke-[1.5] text-green-600 dark:text-green-400" />
-              <span className="hidden md:inline font-bold text-sm">بیماران من</span>
-            </Button>
-            <Button variant="ghost" className="w-full justify-start gap-4 h-14 rounded-2xl text-slate-600 dark:text-slate-400 hover:bg-white dark:hover:bg-white/5 hover:text-green-600 dark:hover:text-green-400 transition-all duration-300 group px-4" onClick={() => router.push('/doctor/chat')}>
-              <MessageSquare className="h-5 w-5 stroke-[1.5] text-green-600 dark:text-green-400" />
-              <span className="hidden md:inline font-bold text-sm">مشاوره هوشمند</span>
-            </Button>
-            <Button variant="ghost" className="w-full justify-start gap-4 h-14 rounded-2xl bg-green-50 dark:bg-green-900/20 text-green-600 dark:text-green-400 font-bold px-4" onClick={() => router.push('/doctor/profile')}>
-              <Stethoscope className="h-5 w-5" />
-              <span className="hidden md:inline font-bold text-sm">پروفایل و محل‌های کار</span>
-            </Button>
-            <Button variant="ghost" className="w-full justify-start gap-4 h-14 rounded-2xl text-slate-600 dark:text-slate-400 hover:bg-white dark:hover:bg-white/5 hover:text-green-600 dark:hover:text-green-400 transition-all duration-300 group px-4" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
-              {!mounted ? <div className="h-5 w-5" /> : theme === 'dark' ? (
-                <Sun className="h-5 w-5 stroke-[1.5] text-amber-500" />
-              ) : (
-                <Moon className="h-5 w-5 stroke-[1.5] text-blue-600" />
-              )}
-              <span className="hidden md:inline font-bold text-sm">{theme === 'dark' ? 'حالت روز' : 'حالت شب'}</span>
-            </Button>
-          </nav>
-
-          <div className="mt-auto pt-6 border-t border-slate-200/60 dark:border-white/5 space-y-4">
-            <div className="hidden md:flex items-center gap-3 px-2 py-3 bg-slate-100/50 dark:bg-white/5 rounded-2xl">
-              <div className="h-10 w-10 rounded-xl bg-green-100 dark:bg-green-900/30 flex items-center justify-center text-green-600 font-bold text-lg">
-                {profile?.lastName?.[0] || 'د'}
-              </div>
-              <div className="flex flex-col items-start min-w-0">
-                <p className="text-sm font-black text-slate-900 dark:text-white truncate w-full">دکتر {profile?.lastName}</p>
-                <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium truncate w-full">{profile?.specialization}</p>
-              </div>
-            </div>
-
-            <Button variant="ghost" className="w-full justify-start gap-4 h-14 rounded-2xl text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-all duration-300 group px-4" onClick={logout}>
-              <LogOut className="h-5 w-5 stroke-[1.5]" />
-              <span className="hidden md:inline font-bold text-sm">خروج از حساب</span>
-            </Button>
-          </div>
-        </div>
-      </aside>
-
-      {/* Main content */}
-      <main className="flex-1 p-6 md:p-12 overflow-auto">
-        <div className="max-w-3xl mx-auto space-y-10">
-          <div className="flex items-center gap-4">
-            <div className="h-14 w-14 rounded-2xl bg-green-50 dark:bg-green-900/20 text-green-600 flex items-center justify-center">
-              <Stethoscope className="h-7 w-7 stroke-[1.5]" />
-            </div>
-            <div>
-              <h1 className="text-3xl font-black text-slate-900 dark:text-white">پروفایل پزشک</h1>
-              <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">اطلاعات تماس و محل‌های کار خود را مدیریت کنید</p>
+          <div className="space-y-2">
+            <Label>زبان‌های کاری قابل پشتیبانی</Label>
+            <div className="flex flex-wrap gap-2">
+              {LANGUAGE_OPTIONS.map((opt) => {
+                const active = workingLanguages.includes(opt.code)
+                return (
+                  <button
+                    key={opt.code}
+                    type="button"
+                    onClick={() => toggleWorkingLang(opt.code)}
+                    className={cn(
+                      'min-h-11 px-4 rounded-xl text-sm font-semibold border transition-colors',
+                      active
+                        ? 'bg-emerald-600 text-white border-emerald-600'
+                        : 'bg-slate-50 dark:bg-white/5 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-white/10',
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                )
+              })}
             </div>
           </div>
 
-          {/* Basic info */}
-          <Card className="rounded-[2rem] border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900/50 shadow-none">
-            <CardContent className="p-8 space-y-5">
-              <h2 className="text-xl font-black text-slate-900 dark:text-white">اطلاعات پایه</h2>
-              <div className="grid md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1.5">نام</label>
-                  <Input value={basic.firstName} onChange={(e) => setBasic({ ...basic, firstName: e.target.value })} className="h-12 rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50" />
-                </div>
-                <div>
-                  <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1.5">نام خانوادگی</label>
-                  <Input value={basic.lastName} onChange={(e) => setBasic({ ...basic, lastName: e.target.value })} className="h-12 rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50" />
-                </div>
-                <div>
-                  <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1.5">تلفن</label>
-                  <Input value={basic.phone} onChange={(e) => setBasic({ ...basic, phone: e.target.value })} className="h-12 rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50" />
-                </div>
-                <div>
-                  <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1.5">تخصص</label>
-                  <Input value={basic.specialization} onChange={(e) => setBasic({ ...basic, specialization: e.target.value })} className="h-12 rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50" />
-                </div>
-                <div className="md:col-span-2">
-                  <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1.5">بخش / دپارتمان</label>
-                  <Input value={basic.department} onChange={(e) => setBasic({ ...basic, department: e.target.value })} className="h-12 rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50" />
-                </div>
-              </div>
-              <Button onClick={handleSaveBasic} disabled={savingBasic} className="rounded-2xl bg-green-600 hover:bg-green-700 text-white font-bold gap-2 shadow-lg shadow-green-500/20">
-                <Save className="h-4 w-4" />
-                {savingBasic ? 'در حال ذخیره...' : 'ذخیره اطلاعات'}
+          <div className="space-y-1.5">
+            <Label htmlFor="doc-bio">معرفی کوتاه حرفه‌ای</Label>
+            <Textarea
+              id="doc-bio"
+              rows={3}
+              value={bio}
+              onChange={(e) => setBio(e.target.value)}
+              placeholder="سوابق، فلوشیپ‌ها و حوزه‌های تخصصی..."
+              className="rounded-2xl"
+            />
+          </div>
+
+          <div className="flex justify-end">
+            <Button
+              type="submit"
+              disabled={savingProfile}
+              className="min-h-11 px-6 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold gap-2"
+            >
+              <Save className="w-4 h-4 stroke-[1.75]" />
+              <span>{savingProfile ? 'در حال ذخیره...' : 'ذخیره مشخصات'}</span>
+            </Button>
+          </div>
+        </form>
+      </section>
+
+      {/* Card 2: Workplaces Manager */}
+      <section className="rounded-3xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#0f0f0f] p-5 sm:p-6 space-y-5">
+        <h2 className="text-lg font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+          <Building2 className="w-5 h-5 stroke-[1.5] text-emerald-600" />
+          <span>مدیریت محل‌های کار</span>
+        </h2>
+
+        <form
+          onSubmit={handleSaveLocation}
+          className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-slate-50/60 dark:bg-white/5 p-4 space-y-3"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="loc-name">نام مطب / کلینیک / بیمارستان</Label>
+              <Input
+                id="loc-name"
+                required
+                value={clinicName}
+                onChange={(e) => setClinicName(e.target.value)}
+                placeholder="مثلاً: کلینیک تخصصی مهر"
+                className="min-h-11 rounded-xl bg-white dark:bg-[#0f0f0f]"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="loc-address">آدرس</Label>
+              <Input
+                id="loc-address"
+                required
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="تهران، خیابان..."
+                className="min-h-11 rounded-xl bg-white dark:bg-[#0f0f0f]"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="loc-hours">ساعات حضور</Label>
+              <Input
+                id="loc-hours"
+                value={workingHours}
+                onChange={(e) => setWorkingHours(e.target.value)}
+                placeholder="شنبه تا چهارشنبه ۱۶ تا ۲۰"
+                className="min-h-11 rounded-xl bg-white dark:bg-[#0f0f0f]"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap justify-end gap-2">
+            {editingLocationId && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={resetLocationForm}
+                className="min-h-11 rounded-xl gap-1.5"
+              >
+                <X className="w-4 h-4" />
+                <span>لغو ویرایش</span>
               </Button>
-            </CardContent>
-          </Card>
+            )}
+            <Button
+              type="submit"
+              disabled={savingLocation}
+              className="min-h-11 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold gap-2"
+            >
+              <Plus className="w-4 h-4 stroke-[2]" />
+              <span>
+                {savingLocation
+                  ? 'در حال ذخیره...'
+                  : editingLocationId
+                    ? 'به‌روزرسانی محل کار'
+                    : 'افزودن محل کار'}
+              </span>
+            </Button>
+          </div>
+        </form>
 
-          {/* Locations */}
-          <Card className="rounded-[2rem] border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900/50 shadow-none">
-            <CardContent className="p-8 space-y-6">
-              <div className="flex items-center gap-3">
-                <div className="h-11 w-11 rounded-2xl bg-blue-50 dark:bg-blue-900/20 flex items-center justify-center text-blue-600">
-                  <Building2 className="h-6 w-6" />
-                </div>
-                <div>
-                  <h2 className="text-xl font-black text-slate-900 dark:text-white">محل‌های کار</h2>
-                  <p className="text-sm text-slate-500 dark:text-slate-400">مطب‌ها، کلینیک‌ها و ساعات کاری شما</p>
-                </div>
-              </div>
-
-              {/* Add form */}
-              <div className="rounded-2xl bg-slate-50 dark:bg-slate-900/50 border border-slate-100 dark:border-slate-800 p-5 space-y-4">
-                <div className="grid md:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">نام مطب / کلینیک *</label>
-                    <Input
-                      placeholder="مثلاً: کلینیک تخصصی قلب"
-                      value={draft.clinicName}
-                      onChange={(e) => setDraft({ ...draft, clinicName: e.target.value })}
-                      className="h-11 rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">آدرس *</label>
-                    <Input
-                      placeholder="آدرس کامل"
-                      value={draft.address}
-                      onChange={(e) => setDraft({ ...draft, address: e.target.value })}
-                      className="h-11 rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">ساعات کاری</label>
-                    <Input
-                      placeholder="مثلاً: شنبه تا چهارشنبه ۹ تا ۱۸"
-                      value={draft.workingHours}
-                      onChange={(e) => setDraft({ ...draft, workingHours: e.target.value })}
-                      className="h-11 rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 text-sm"
-                    />
-                  </div>
-                </div>
-                <Button onClick={handleAddLocation} disabled={savingLocations} className="rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold gap-2">
-                  <Plus className="h-4 w-4" />
-                  افزودن محل کار
-                </Button>
-              </div>
-
-              {/* Locations list */}
-              {locations.length === 0 ? (
-                <div className="text-center py-10 border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-2xl text-slate-400">
-                  <Building2 className="h-10 w-10 mx-auto mb-3 opacity-40" />
-                  <p className="text-sm font-medium">هنوز محلی ثبت نشده است. محل کار خود را اضافه کنید.</p>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {locations.map((loc) =>
-                    editingId === loc.id ? (
-                      <div key={loc.id} className="rounded-2xl border border-blue-200 dark:border-blue-800 bg-blue-50/50 dark:bg-blue-900/10 p-5 space-y-4">
-                        <div className="grid md:grid-cols-3 gap-3">
-                          <Input
-                            value={loc.clinicName}
-                            onChange={(e) => setLocations((prev) => prev.map((l) => (l.id === loc.id ? { ...l, clinicName: e.target.value } : l)))}
-                            className="h-11 rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 text-sm"
-                            placeholder="نام مطب"
-                          />
-                          <Input
-                            value={loc.address}
-                            onChange={(e) => setLocations((prev) => prev.map((l) => (l.id === loc.id ? { ...l, address: e.target.value } : l)))}
-                            className="h-11 rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 text-sm"
-                            placeholder="آدرس"
-                          />
-                          <Input
-                            value={loc.workingHours ?? ''}
-                            onChange={(e) => setLocations((prev) => prev.map((l) => (l.id === loc.id ? { ...l, workingHours: e.target.value } : l)))}
-                            className="h-11 rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 text-sm"
-                            placeholder="ساعات کاری"
-                          />
-                        </div>
-                        <div className="flex gap-2">
-                          <Button
-                            onClick={() => handleUpdateLocation(loc.id, { clinicName: loc.clinicName, address: loc.address, workingHours: loc.workingHours ?? '' })}
-                            disabled={savingLocations}
-                            className="rounded-xl bg-green-600 hover:bg-green-700 text-white font-bold gap-2 text-sm"
-                          >
-                            <Save className="h-4 w-4" />
-                            ذخیره
-                          </Button>
-                          <Button variant="outline" onClick={() => setEditingId(null)} className="rounded-xl border-slate-200 text-slate-500 gap-2 text-sm">
-                            <X className="h-4 w-4" />
-                            انصراف
-                          </Button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div key={loc.id} className="rounded-2xl border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900/50 p-5 flex items-start justify-between gap-4">
-                        <div className="space-y-2 min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <div className="h-9 w-9 rounded-xl bg-blue-50 dark:bg-blue-900/20 flex items-center justify-center text-blue-600 shrink-0">
-                              <Building2 className="h-5 w-5" />
-                            </div>
-                            <p className="font-black text-slate-900 dark:text-white">{loc.clinicName}</p>
-                            <Badge className="bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 border-none rounded-full text-[10px]">
-                              فعال
-                            </Badge>
-                          </div>
-                          <div className="flex items-start gap-1.5 text-sm text-slate-500 dark:text-slate-400">
-                            <MapPin className="h-4 w-4 mt-0.5 shrink-0" />
-                            <span>{loc.address}</span>
-                          </div>
-                          {loc.workingHours && (
-                            <div className="flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400">
-                              <Clock className="h-4 w-4 shrink-0" />
-                              <span>{loc.workingHours}</span>
-                            </div>
-                          )}
-                        </div>
-                        <div className="flex gap-1 shrink-0">
-                          <Button variant="ghost" size="icon" onClick={() => setEditingId(loc.id)} className="rounded-xl text-slate-400 hover:text-blue-600" aria-label="ویرایش">
-                            <Pencil className="h-4 w-4" />
-                          </Button>
-                          <Button variant="ghost" size="icon" onClick={() => handleDeleteLocation(loc.id)} className="rounded-xl text-slate-400 hover:text-red-500" aria-label="حذف">
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </div>
-                    ),
+        {locations.length === 0 ? (
+          <p className="text-sm text-slate-500 dark:text-slate-400 text-center py-4">
+            هنوز محل کاری ثبت نشده است.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {locations.map((loc) => (
+              <div
+                key={loc.id}
+                className="rounded-2xl border border-slate-200/80 dark:border-white/10 p-4 flex items-start justify-between gap-3"
+              >
+                <div className="space-y-1.5 min-w-0">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                    {loc.clinicName}
+                  </h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+                    <span className="truncate">{loc.address}</span>
+                  </p>
+                  {loc.workingHours && (
+                    <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                      <Clock className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+                      <span>{loc.workingHours}</span>
+                    </p>
                   )}
                 </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-      </main>
+
+                <div className="flex items-center gap-1 shrink-0">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => handleEditLocation(loc)}
+                    aria-label="ویرایش محل کار"
+                    className="min-h-11 min-w-11 rounded-xl text-slate-500 hover:text-emerald-600"
+                  >
+                    <Pencil className="w-4 h-4 stroke-[1.5]" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => handleDeleteLocation(loc.id)}
+                    aria-label="حذف محل کار"
+                    className="min-h-11 min-w-11 rounded-xl text-slate-500 hover:text-red-600"
+                  >
+                    <Trash2 className="w-4 h-4 stroke-[1.5]" />
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Card 3: Notification Preferences */}
+      <section className="rounded-3xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#0f0f0f] p-5 sm:p-6 space-y-5">
+        <h2 className="text-lg font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+          <Bell className="w-5 h-5 stroke-[1.5] text-emerald-600" />
+          <span>تنظیمات اطلاع‌رسانی</span>
+        </h2>
+
+        <form onSubmit={handleSaveAlertPreferences} className="space-y-4">
+          <div className="space-y-3">
+            <div className="rounded-2xl border border-slate-200/80 dark:border-white/10 p-4 flex items-center justify-between gap-4">
+              <div className="space-y-0.5">
+                <p className="text-sm font-bold text-slate-900 dark:text-white">
+                  هشدار فوری وضعیت قرمز (درون‌برنامه‌ای)
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  نمایش اعلان فوری هنگام انتقال بیمار به وضعیت قرمز
+                </p>
+              </div>
+              <Switch checked={urgentRedInApp} onCheckedChange={setUrgentRedInApp} />
+            </div>
+
+            <div className="rounded-2xl border border-slate-200/80 dark:border-white/10 p-4 flex items-center justify-between gap-4">
+              <div className="space-y-0.5">
+                <p className="text-sm font-bold text-slate-900 dark:text-white">
+                  اطلاع‌رسانی پیامکی هشدارهای قرمز
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  ارسال پیامک فوری به شماره تماس پزشک در موارد اورژانسی
+                </p>
+              </div>
+              <Switch checked={urgentRedSms} onCheckedChange={setUrgentRedSms} />
+            </div>
+
+            <div className="rounded-2xl border border-slate-200/80 dark:border-white/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-0.5">
+                <p className="text-sm font-bold text-slate-900 dark:text-white">
+                  گزارش خلاصه روزانه بیماران
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  ارسال جمع‌بندی روزانه چک‌این‌ها و موارد نیازمند توجه
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <Input
+                  type="time"
+                  dir="ltr"
+                  value={dailySummaryTime}
+                  onChange={(e) => setDailySummaryTime(e.target.value)}
+                  disabled={!dailySummaryEnabled}
+                  className="min-h-11 w-32 rounded-xl"
+                />
+                <Switch
+                  checked={dailySummaryEnabled}
+                  onCheckedChange={setDailySummaryEnabled}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="flex justify-end">
+            <Button
+              type="submit"
+              disabled={savingAlerts}
+              className="min-h-11 px-6 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold gap-2"
+            >
+              <Save className="w-4 h-4 stroke-[1.75]" />
+              <span>{savingAlerts ? 'در حال ذخیره...' : 'ذخیره تنظیمات اطلاع‌رسانی'}</span>
+            </Button>
+          </div>
+        </form>
+      </section>
     </div>
   )
 }

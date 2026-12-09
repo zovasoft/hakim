@@ -20,6 +20,8 @@ model User {
   locations   DoctorLocation[] @relation("DoctorLocations")
   notifications Notification[]
   chatSessions ChatSession[]
+  careProtocols CareProtocol[] @relation("DoctorCareProtocols")
+  doctorNotes   DoctorNote[]   @relation("DoctorNotes")
 }
 
 model Profile {
@@ -48,6 +50,11 @@ model Profile {
   isSponsored      Boolean   @default(false)
   sponsorPriority  Int       @default(0)
   sponsorExpiresAt DateTime?
+  doctorLiveStatus String    @default("AVAILABLE")
+  medicalCouncilId String?
+  bio              String?
+  workingLanguages String?
+  alertPreferences String?
 
   // Medical fields
   gender          String?
@@ -114,6 +121,16 @@ model Patient {
 
   files String?
 
+  priorityLevel  String    @default("GREEN")
+  priorityReason String?
+  clinicalStatus String    @default("ACTIVE")
+  surgeryDate    DateTime?
+  shareCheckIns  Boolean   @default(true)
+  sharePhotos    Boolean   @default(true)
+  shareLabs      Boolean   @default(true)
+  shareChats     Boolean   @default(true)
+  lifestyleData  String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -121,6 +138,10 @@ model Patient {
   surgeryGuides    SurgeryGuide[]
   labTests         LabTest[]
   screeningResults ScreeningResult[]
+  dailyCheckIns    DailyCheckIn[]
+  patientProtocols PatientProtocol[]
+  doctorNotes      DoctorNote[]
+  careTasks        CareTask[]
 }
 
 model PatientDoctor {
@@ -247,4 +268,83 @@ model OtpCode {
   createdAt  DateTime @default(now())
 
   @@index([identifier, code])
+}
+
+model DailyCheckIn {
+  id               String    @id @default(cuid())
+  patientId        String
+  patient          Patient   @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  painScore        Int?
+  temperature      Float?
+  generalMood      String?
+  symptoms         String?
+  medicationsTaken Boolean   @default(true)
+  notes            String?
+  photoUrl         String?
+  photoCategory    String?
+  isUrgent         Boolean   @default(false)
+  seenByDoctorAt   DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@index([patientId, createdAt])
+}
+
+model CareProtocol {
+  id             String            @id @default(cuid())
+  doctorId       String
+  doctor         User              @relation("DoctorCareProtocols", fields: [doctorId], references: [id], onDelete: Cascade)
+  title          String
+  surgeryType    String
+  description    String?
+  scheduleJson   String
+  alertRulesJson String
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  assignments    PatientProtocol[]
+
+  @@index([doctorId])
+}
+
+model PatientProtocol {
+  id         String       @id @default(cuid())
+  patientId  String
+  patient    Patient      @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  protocolId String
+  protocol   CareProtocol @relation(fields: [protocolId], references: [id], onDelete: Cascade)
+  assignedAt DateTime     @default(now())
+  status     String       @default("ACTIVE")
+
+  @@index([patientId])
+  @@index([protocolId])
+}
+
+model DoctorNote {
+  id               String    @id @default(cuid())
+  patientId        String
+  patient          Patient   @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  doctorId         String
+  doctor           User      @relation("DoctorNotes", fields: [doctorId], references: [id], onDelete: Cascade)
+  content          String
+  orderInstruction String?
+  isAlertOrder     Boolean   @default(false)
+  seenByPatientAt  DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@index([patientId, createdAt])
+  @@index([doctorId])
+}
+
+model CareTask {
+  id           String    @id @default(cuid())
+  patientId    String
+  patient      Patient   @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  title        String
+  category     String
+  dueLabel     String?
+  dueDate      DateTime?
+  completed    Boolean   @default(false)
+  snoozedUntil DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([patientId, completed])
 }
