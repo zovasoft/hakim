@@ -15,83 +15,89 @@ const reviewActionSchema = z.object({
 
 // GET /api/doctor/assistant/review-queue — unified pending review queue for the doctor
 export async function GET() {
-  const session = await getSession()
-  const authError = await requireRole(session, ['DOCTOR'])
-  if (authError) return authError
+  try {
+    const session = await getSession()
+    const authError = await requireRole(session, ['DOCTOR'])
+    if (authError) return authError
 
-  const doctorFilter = patientManagedBy(session!.userId)
+    const doctorFilter = patientManagedBy(session!.userId)
 
-  const [labTests, dietPlans, surgeryGuides, urgentPatients] = await Promise.all([
-    prisma.labTest.findMany({
-      where: { status: 'PENDING_REVIEW', patient: doctorFilter },
-      include: { patient: { select: { id: true, fullName: true } } },
-      orderBy: { createdAt: 'desc' },
-    }),
-    prisma.dietPlan.findMany({
-      where: { status: 'PENDING_REVIEW', patient: doctorFilter },
-      include: { patient: { select: { id: true, fullName: true } } },
-      orderBy: { createdAt: 'desc' },
-    }),
-    prisma.surgeryGuide.findMany({
-      where: { status: 'PENDING_REVIEW', patient: doctorFilter },
-      include: { patient: { select: { id: true, fullName: true } } },
-      orderBy: { createdAt: 'desc' },
-    }),
-    prisma.patient.findMany({
-      where: {
-        ...doctorFilter,
-        priorityLevel: 'RED',
-      },
-      select: {
-        id: true,
-        fullName: true,
-        priorityReason: true,
-        updatedAt: true,
-      },
-      orderBy: { updatedAt: 'desc' },
-    }),
-  ])
+    const [labTests, dietPlans, surgeryGuides, urgentPatients] = await Promise.all([
+      prisma.labTest.findMany({
+        where: { status: 'PENDING_REVIEW', patient: doctorFilter },
+        include: { patient: { select: { id: true, fullName: true } } },
+        orderBy: { createdAt: 'desc' },
+      }),
+      prisma.dietPlan.findMany({
+        where: { status: 'PENDING_REVIEW', patient: doctorFilter },
+        include: { patient: { select: { id: true, fullName: true } } },
+        orderBy: { createdAt: 'desc' },
+      }),
+      prisma.surgeryGuide.findMany({
+        where: { status: 'PENDING_REVIEW', patient: doctorFilter },
+        include: { patient: { select: { id: true, fullName: true } } },
+        orderBy: { createdAt: 'desc' },
+      }),
+      prisma.patient.findMany({
+        where: {
+          ...doctorFilter,
+          priorityLevel: 'RED',
+        },
+        select: {
+          id: true,
+          fullName: true,
+          priorityReason: true,
+          updatedAt: true,
+        },
+        orderBy: { updatedAt: 'desc' },
+      }),
+    ])
 
-  const items = [
-    ...labTests.map((t) => ({
-      id: t.id,
-      kind: 'LAB_TEST' as const,
-      patientId: t.patient.id,
-      patientName: t.patient.fullName,
-      title: 'تحلیل هوشمند برگه آزمایش',
-      content: t.editedAnalysis ?? t.aiAnalysis ?? 'بدون متن تحلیل',
-      createdAt: t.createdAt,
-    })),
-    ...dietPlans.map((d) => ({
-      id: d.id,
-      kind: 'DIET_PLAN' as const,
-      patientId: d.patient.id,
-      patientName: d.patient.fullName,
-      title: d.title || 'پیشنهاد برنامه تغذیه',
-      content: d.data,
-      createdAt: d.createdAt,
-    })),
-    ...surgeryGuides.map((g) => ({
-      id: g.id,
-      kind: 'SURGERY_GUIDE' as const,
-      patientId: g.patient.id,
-      patientName: g.patient.fullName,
-      title: `راهنمای مراقبت جراحی (${g.surgeryType || 'عمومی'})`,
-      content: `قبل از عمل: ${g.preOp}\nبعد از عمل: ${g.postOp}`,
-      createdAt: g.createdAt,
-    })),
-    ...urgentPatients.map((p) => ({
-      id: p.id,
-      kind: 'ALERT_DRAFT' as const,
-      patientId: p.id,
-      patientName: p.fullName,
-      title: 'پیشنهاد هشدار فوری تریاژ قرمز',
-      content: p.priorityReason || 'وضعیت بیمار نیازمند بررسی فوری و ارسال دستور پیگیری است.',
-      createdAt: p.updatedAt,
-    })),
-  ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    const items = [
+      ...labTests.map((t) => ({
+        id: t.id,
+        kind: 'LAB_TEST' as const,
+        patientId: t.patient.id,
+        patientName: t.patient.fullName,
+        title: 'تحلیل هوشمند برگه آزمایش',
+        content: t.editedAnalysis ?? t.aiAnalysis ?? 'بدون متن تحلیل',
+        createdAt: t.createdAt,
+      })),
+      ...dietPlans.map((d) => ({
+        id: d.id,
+        kind: 'DIET_PLAN' as const,
+        patientId: d.patient.id,
+        patientName: d.patient.fullName,
+        title: d.title || 'پیشنهاد برنامه تغذیه',
+        content: d.data,
+        createdAt: d.createdAt,
+      })),
+      ...surgeryGuides.map((g) => ({
+        id: g.id,
+        kind: 'SURGERY_GUIDE' as const,
+        patientId: g.patient.id,
+        patientName: g.patient.fullName,
+        title: `راهنمای مراقبت جراحی (${g.surgeryType || 'عمومی'})`,
+        content: `قبل از عمل: ${g.preOp}\nبعد از عمل: ${g.postOp}`,
+        createdAt: g.createdAt,
+      })),
+      ...urgentPatients.map((p) => ({
+        id: p.id,
+        kind: 'ALERT_DRAFT' as const,
+        patientId: p.id,
+        patientName: p.fullName,
+        title: 'پیشنهاد هشدار فوری تریاژ قرمز',
+        content: p.priorityReason || 'وضعیت بیمار نیازمند بررسی فوری و ارسال دستور پیگیری است.',
+        createdAt: p.updatedAt,
+      })),
+    ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
 
-  return NextResponse.json({ items })
+    return NextResponse.json({ items })
+  } catch (err) {
+    console.error('[GET /api/doctor/assistant/review-queue]', err)
+    const reason = err instanceof Error ? err.message : 'خطای داخلی سرور'
+    return NextResponse.json({ error: `خطا در دریافت صف بررسی: ${reason}` }, { status: 500 })
+  }
 }
 
 // PATCH /api/doctor/assistant/review-queue — approve, edit, or reject an item

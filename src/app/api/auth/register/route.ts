@@ -90,6 +90,7 @@ export async function POST(request: NextRequest) {
           role,
           language: 'fa',
           communicationTone: 'FRIENDLY',
+          isActive: true,
           onboardingCompleted: false,
           ...(resolvedDoctorId ? { referralSource: 'DOCTOR_INVITE' } : {}),
         },

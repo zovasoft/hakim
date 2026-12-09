@@ -44,99 +44,105 @@ function parseSchedule(raw: string): ScheduleItem[] {
 
 // POST /api/doctor/protocols/assign — assigns a CareProtocol to patients & auto-generates CareTasks
 export async function POST(request: NextRequest) {
-  const session = await getSession()
-  const authError = await requireRole(session, ['DOCTOR'])
-  if (authError) return authError
-
-  let body: unknown
   try {
-    body = await request.json()
-  } catch {
-    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 })
-  }
+    const session = await getSession()
+    const authError = await requireRole(session, ['DOCTOR'])
+    if (authError) return authError
 
-  const parsed = assignSchema.safeParse(body)
-  if (!parsed.success) {
-    return NextResponse.json({ error: 'Invalid assignment payload' }, { status: 400 })
-  }
+    let body: unknown
+    try {
+      body = await request.json()
+    } catch {
+      return NextResponse.json({ error: 'بدنه JSON نامعتبر است' }, { status: 400 })
+    }
 
-  const protocol = await prisma.careProtocol.findUnique({
-    where: { id: parsed.data.protocolId },
-  })
-  if (!protocol || protocol.doctorId !== session!.userId) {
-    return NextResponse.json({ error: 'Protocol not found' }, { status: 404 })
-  }
+    const parsed = assignSchema.safeParse(body)
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'اطلاعات تخصیص پروتکل نامعتبر است' }, { status: 400 })
+    }
 
-  let targetPatients: Array<{ id: string; surgeryDate: Date | null }> = []
-
-  if (parsed.data.matchSurgeryGroup) {
-    const allDoctorPatients = await prisma.patient.findMany({
-      where: patientManagedBy(session!.userId),
-      select: { id: true, treatmentType: true, surgeryDate: true },
+    const protocol = await prisma.careProtocol.findUnique({
+      where: { id: parsed.data.protocolId },
     })
-    const needle = protocol.surgeryType.trim().toLowerCase()
-    targetPatients = allDoctorPatients.filter((p) =>
-      (p.treatmentType || '').toLowerCase().includes(needle),
-    )
-  } else if (parsed.data.patientIds && parsed.data.patientIds.length > 0) {
-    targetPatients = await prisma.patient.findMany({
-      where: {
-        id: { in: parsed.data.patientIds },
-        ...patientManagedBy(session!.userId),
-      },
-      select: { id: true, surgeryDate: true },
-    })
-  }
+    if (!protocol || protocol.doctorId !== session!.userId) {
+      return NextResponse.json({ error: 'پروتکل یافت نشد' }, { status: 404 })
+    }
 
-  if (targetPatients.length === 0) {
-    return NextResponse.json({ error: 'No matching patients selected' }, { status: 400 })
-  }
+    let targetPatients: Array<{ id: string; surgeryDate: Date | null }> = []
 
-  const scheduleItems = parseSchedule(protocol.scheduleJson)
-  let tasksCreated = 0
+    if (parsed.data.matchSurgeryGroup) {
+      const allDoctorPatients = await prisma.patient.findMany({
+        where: patientManagedBy(session!.userId),
+        select: { id: true, treatmentType: true, surgeryDate: true },
+      })
+      const needle = protocol.surgeryType.trim().toLowerCase()
+      targetPatients = allDoctorPatients.filter((p) =>
+        (p.treatmentType || '').toLowerCase().includes(needle),
+      )
+    } else if (parsed.data.patientIds && parsed.data.patientIds.length > 0) {
+      targetPatients = await prisma.patient.findMany({
+        where: {
+          id: { in: parsed.data.patientIds },
+          ...patientManagedBy(session!.userId),
+        },
+        select: { id: true, surgeryDate: true },
+      })
+    }
 
-  for (const patient of targetPatients) {
-    const existingAssignment = await prisma.patientProtocol.findFirst({
-      where: {
-        patientId: patient.id,
-        protocolId: protocol.id,
-        status: 'ACTIVE',
-      },
-    })
+    if (targetPatients.length === 0) {
+      return NextResponse.json({ error: 'بیمار مطابقی انتخاب نشده است' }, { status: 400 })
+    }
 
-    if (!existingAssignment) {
-      await prisma.patientProtocol.create({
-        data: {
+    const scheduleItems = parseSchedule(protocol.scheduleJson)
+    let tasksCreated = 0
+
+    for (const patient of targetPatients) {
+      const existingAssignment = await prisma.patientProtocol.findFirst({
+        where: {
           patientId: patient.id,
           protocolId: protocol.id,
           status: 'ACTIVE',
         },
       })
+
+      if (!existingAssignment) {
+        await prisma.patientProtocol.create({
+          data: {
+            patientId: patient.id,
+            protocolId: protocol.id,
+            status: 'ACTIVE',
+          },
+        })
+      }
+
+      if (scheduleItems.length > 0) {
+        const baseDate = patient.surgeryDate ? new Date(patient.surgeryDate) : new Date()
+        const tasksData = scheduleItems.map((item) => {
+          const due = new Date(baseDate.getTime() + item.dayOffset * 24 * 60 * 60 * 1000)
+          return {
+            patientId: patient.id,
+            title: item.title,
+            category: item.category,
+            dueLabel: item.dueLabel || `روز ${item.dayOffset.toLocaleString('fa-IR')}`,
+            dueDate: due,
+          }
+        })
+
+        await prisma.careTask.createMany({ data: tasksData })
+        tasksCreated += tasksData.length
+      }
+
+      await evaluatePatientPriority(patient.id).catch(() => {})
     }
 
-    if (scheduleItems.length > 0) {
-      const baseDate = patient.surgeryDate ? new Date(patient.surgeryDate) : new Date()
-      const tasksData = scheduleItems.map((item) => {
-        const due = new Date(baseDate.getTime() + item.dayOffset * 24 * 60 * 60 * 1000)
-        return {
-          patientId: patient.id,
-          title: item.title,
-          category: item.category,
-          dueLabel: item.dueLabel || `روز ${item.dayOffset.toLocaleString('fa-IR')}`,
-          dueDate: due,
-        }
-      })
-
-      await prisma.careTask.createMany({ data: tasksData })
-      tasksCreated += tasksData.length
-    }
-
-    await evaluatePatientPriority(patient.id).catch(() => {})
+    return NextResponse.json({
+      ok: true,
+      assignedCount: targetPatients.length,
+      tasksCreated,
+    })
+  } catch (err) {
+    console.error('[POST /api/doctor/protocols/assign]', err)
+    const reason = err instanceof Error ? err.message : 'خطای داخلی سرور'
+    return NextResponse.json({ error: `خطا در تخصیص پروتکل: ${reason}` }, { status: 500 })
   }
-
-  return NextResponse.json({
-    ok: true,
-    assignedCount: targetPatients.length,
-    tasksCreated,
-  })
 }

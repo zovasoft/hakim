@@ -149,6 +149,9 @@ export default function DoctorAssistantPage() {
       const data = await res.json()
       if (!res.ok) throw new Error(data?.error || 'Failed')
       setDraftResponse(data.draft || '')
+      if (data.notice) {
+        toast({ description: data.notice })
+      }
     } catch {
       toast({ variant: 'destructive', description: 'خطا در تولید پیش‌نویس پاسخ' })
     } finally {
@@ -246,6 +249,8 @@ export default function DoctorAssistantPage() {
       setTranslatedText(data.translatedText || '')
       if (saveToRecord && data.savedNoteId) {
         toast({ description: 'خلاصه ترجمه در پرونده بیمار ثبت شد' })
+      } else if (data.notice) {
+        toast({ description: data.notice })
       }
     } catch {
       toast({ variant: 'destructive', description: 'خطا در ترجمه بالینی' })

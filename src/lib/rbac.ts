@@ -17,7 +17,7 @@ export type Session = {
  *
  * - Returns 401 when session is null (not authenticated)
  * - Returns 403 when the session role is not in allowedRoles
- * - Returns 403 when profile.isActive = false
+ * - Returns 403 when profile.isActive = false (except onboarded doctors)
  */
 export async function requireRole(session: Session, allowedRoles: Role[]): Promise<NextResponse | null> {
   if (!session) {
@@ -27,13 +27,17 @@ export async function requireRole(session: Session, allowedRoles: Role[]): Promi
   if (!role || !allowedRoles.includes(role)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
-  // Check that the account is active
+  // Check that the account is active (onboarded doctors are always allowed)
   const profile = await prisma.profile.findUnique({
     where: { userId: session.userId },
-    select: { isActive: true },
+    select: { isActive: true, onboardingCompleted: true },
   })
-  if (!profile || !profile.isActive) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  if (!profile) {
+    return NextResponse.json({ error: 'Forbidden: profile not found' }, { status: 403 })
+  }
+  const isOnboardedDoctor = role === 'DOCTOR' && profile.onboardingCompleted
+  if (!profile.isActive && !isOnboardedDoctor) {
+    return NextResponse.json({ error: 'Forbidden: account is inactive' }, { status: 403 })
   }
   return null
 }

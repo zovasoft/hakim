@@ -214,7 +214,7 @@ export function DoctorShell({ children }: { children: React.ReactNode }) {
             </span>
           </Link>
           <div className="flex items-center gap-1.5">
-            <NotificationBell />
+            <NotificationBell dir={isRtl ? 'rtl' : 'ltr'} />
             <button
               type="button"
               onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
@@ -346,7 +346,7 @@ export function DoctorShell({ children }: { children: React.ReactNode }) {
           </Link>
         </div>
         <div className="flex items-center gap-1.5">
-          <NotificationBell />
+          <NotificationBell dir={isRtl ? 'rtl' : 'ltr'} />
           <LanguageSwitcher />
           <button
             type="button"

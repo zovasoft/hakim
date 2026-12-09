@@ -66,6 +66,7 @@ export async function POST(request: NextRequest) {
           primaryGoal: data.primaryGoal || undefined,
           reportingPreference: data.reportingPreference || undefined,
           inviteToken,
+          isActive: true,
           onboardingCompleted: true,
         },
         create: {
@@ -79,6 +80,7 @@ export async function POST(request: NextRequest) {
           primaryGoal: data.primaryGoal || undefined,
           reportingPreference: data.reportingPreference || undefined,
           inviteToken,
+          isActive: true,
           onboardingCompleted: true,
         },
       })
