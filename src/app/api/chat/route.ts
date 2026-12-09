@@ -220,44 +220,57 @@ export async function POST(request: Request) {
     getSystemPrompt(enrichedProfile?.language || 'en', enrichedProfile, isTranslationMode)
 
   try {
-    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${OPENROUTER_API_KEY}`,
-        'Content-Type': 'application/json',
-        'HTTP-Referer': 'https://smartdoctor.vercel.app',
-        'X-Title': 'Smart Doctor',
-      },
-      body: JSON.stringify({
-        model: AI_MODELS.PRIMARY_MEDICAL,
-        max_tokens: 4096,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          ...messages.map((msg, index) => {
-            const isLastMessage = index === messages.length - 1
-            if (msg.image && isLastMessage && msg.role === 'user') {
-              const combinedText = `${msg.content || ''}\n\n[دستورالعمل سیستم: لطفاً این تصویر را دقیق بررسی کن. اگر در حوزه سلامت بود به کاربر راهنمایی و مشاوره دقیق بده و اگر در حوزه سلامت نبود، از پاسخ دادن خودداری کن.]`
-              return {
-                role: msg.role,
-                content: [
-                  { type: 'text', text: combinedText },
-                  { type: 'image_url', image_url: { url: msg.image } },
-                ],
-              }
-            }
-            return { role: msg.role, content: msg.content }
-          }),
-        ],
-        stream: true,
+    const requestMessages = [
+      { role: 'system', content: systemPrompt },
+      ...messages.map((msg, index) => {
+        const isLastMessage = index === messages.length - 1
+        if (msg.image && isLastMessage && msg.role === 'user') {
+          const combinedText = `${msg.content || ''}\n\n[دستورالعمل سیستم: لطفاً این تصویر را دقیق بررسی کن. اگر در حوزه سلامت بود به کاربر راهنمایی و مشاوره دقیق بده و اگر در حوزه سلامت نبود، از پاسخ دادن خودداری کن.]`
+          return {
+            role: msg.role,
+            content: [
+              { type: 'text', text: combinedText },
+              { type: 'image_url', image_url: { url: msg.image } },
+            ],
+          }
+        }
+        return { role: msg.role, content: msg.content }
       }),
-    })
+    ]
 
-    if (!response.ok) {
-      const error = await response.json()
-      console.error('[v0] OpenRouter Error:', error)
+    const modelsToTry = [AI_MODELS.PRIMARY_MEDICAL, AI_MODELS.SECONDARY_FAST]
+    let response: Response | null = null
+    let lastError: { error?: { message?: string } } = {}
+
+    for (const model of modelsToTry) {
+      const candidate = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${OPENROUTER_API_KEY}`,
+          'Content-Type': 'application/json',
+          'HTTP-Referer': 'https://smartdoctor.vercel.app',
+          'X-Title': 'Smart Doctor',
+        },
+        body: JSON.stringify({
+          model,
+          max_tokens: 4096,
+          messages: requestMessages,
+          stream: true,
+        }),
+      })
+
+      if (candidate.ok) {
+        response = candidate
+        break
+      }
+      lastError = await candidate.json().catch(() => ({}))
+      console.error(`[v0] OpenRouter Error (${model}, ${candidate.status}):`, lastError)
+    }
+
+    if (!response) {
       return new Response(
-        JSON.stringify({ error: error.error?.message || 'Failed to get response from OpenRouter' }),
-        { status: response.status, headers: { 'Content-Type': 'application/json' } },
+        JSON.stringify({ error: lastError.error?.message || 'Failed to get response from OpenRouter' }),
+        { status: 502, headers: { 'Content-Type': 'application/json' } },
       )
     }
 

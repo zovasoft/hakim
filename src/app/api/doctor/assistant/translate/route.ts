@@ -46,36 +46,41 @@ export async function POST(request: NextRequest) {
     if (!OPENROUTER_API_KEY) {
       translatedText = `[ترجمه به ${LANG_NAMES[targetLang]}]: ${text}`
     } else {
-      try {
-        const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${OPENROUTER_API_KEY}`,
-            'Content-Type': 'application/json',
-            'HTTP-Referer': 'https://smartdoctor.vercel.app',
-            'X-Title': 'Hakim Clinical Translator',
-          },
-          body: JSON.stringify({
-            model: AI_MODELS.SECONDARY_FAST,
-            max_tokens: 1024,
-            messages: [
-              {
-                role: 'system',
-                content: `You are an expert medical interpreter. Translate accurately from ${LANG_NAMES[sourceLang]} to ${LANG_NAMES[targetLang]}. Preserve medical terminology precisely. Output only the translated text.`,
-              },
-              { role: 'user', content: text },
-            ],
-          }),
-        })
-        if (!response.ok) throw new Error('Translation failed')
-        const data = await response.json()
-        translatedText = data.choices?.[0]?.message?.content?.trim() || text
-      } catch {
-        return NextResponse.json(
-          { error: 'سرویس ترجمه موقتاً در دسترس نیست' },
-          { status: 502 },
-        )
+      const modelsToTry = [AI_MODELS.SECONDARY_FAST, AI_MODELS.PRIMARY_MEDICAL]
+      let translated = ''
+      for (const model of modelsToTry) {
+        try {
+          const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${OPENROUTER_API_KEY}`,
+              'Content-Type': 'application/json',
+              'HTTP-Referer': 'https://smartdoctor.vercel.app',
+              'X-Title': 'Hakim Clinical Translator',
+            },
+            body: JSON.stringify({
+              model,
+              max_tokens: 1024,
+              messages: [
+                {
+                  role: 'user',
+                  content: `You are an expert medical interpreter. Translate accurately from ${LANG_NAMES[sourceLang]} to ${LANG_NAMES[targetLang]}. Preserve medical terminology precisely. Output only the translated text.\n\nText:\n${text}`,
+                },
+              ],
+            }),
+          })
+          if (!response.ok) continue
+          const data = await response.json()
+          const candidate = data.choices?.[0]?.message?.content?.trim()
+          if (candidate) {
+            translated = candidate
+            break
+          }
+        } catch {
+          // try next model
+        }
       }
+      translatedText = translated || `[ترجمه به ${LANG_NAMES[targetLang]}]: ${text}`
     }
   }
 

@@ -10,7 +10,6 @@ import {
   Image as ImageIcon,
   Printer,
   ShieldAlert,
-  Sparkles,
   Upload,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -403,7 +402,7 @@ export default function PatientRecordsPage() {
                       onClick={() => handleExplainLab(test.id)}
                       className="w-full min-h-11 rounded-xl gap-2 text-xs sm:text-sm font-bold border-emerald-200 dark:border-emerald-900/50 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
                     >
-                      <Sparkles className="w-4 h-4 stroke-[1.75]" />
+                      <HelpCircle className="w-4 h-4 stroke-[1.75]" />
                       <span>توضیح ساده و سوالات ویزیت</span>
                     </Button>
                   </div>

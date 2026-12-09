@@ -7,7 +7,7 @@ import {
   HeartPulse,
   Save,
   ShieldCheck,
-  Sparkles,
+  CheckCircle2,
   TrendingUp,
 } from 'lucide-react'
 import {
@@ -354,7 +354,7 @@ export default function PatientHealthPage() {
               className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-slate-50/50 dark:bg-white/5 p-4 space-y-2.5"
             >
               <h3 className="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                <Sparkles className="w-4 h-4 stroke-[1.75] text-emerald-600 shrink-0" />
+                <CheckCircle2 className="w-4 h-4 stroke-[1.75] text-emerald-600 shrink-0" />
                 <span>{sug.title}</span>
               </h3>
               <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">

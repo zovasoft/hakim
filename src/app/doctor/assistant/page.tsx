@@ -13,7 +13,7 @@ import {
   NotebookPen,
   Send,
   ShieldAlert,
-  Sparkles,
+  FileText,
   XCircle,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -403,7 +403,7 @@ export default function DoctorAssistantPage() {
                 disabled={generatingDraft || !draftQuery.trim()}
                 className="min-h-11 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold gap-2"
               >
-                <Sparkles className="w-4 h-4 stroke-[1.75]" />
+                <FileText className="w-4 h-4 stroke-[1.75]" />
                 <span>{generatingDraft ? 'در حال تولید پیش‌نویس...' : 'تولید پیش‌نویس'}</span>
               </Button>
             </form>

@@ -9,7 +9,7 @@ import {
   MicOff,
   Plus,
   Send,
-  Sparkles,
+  MessageSquare,
   X,
 } from 'lucide-react'
 import { useUser } from '@/context/user-context'
@@ -377,19 +377,27 @@ export default function PatientChatPage() {
       setMessages((prev) => [...prev, { role: 'assistant', content: '' }])
 
       if (reader) {
+        let buffer = ''
         while (true) {
           const { done, value } = await reader.read()
           if (done) break
-          const chunk = decoder.decode(value, { stream: true })
-          const lines = chunk.split('\n')
+          buffer += decoder.decode(value, { stream: true })
+          const lines = buffer.split('\n')
+          buffer = lines.pop() ?? ''
+
           for (const line of lines) {
             const trimmed = line.trim()
-            if (!trimmed.startsWith('data:')) continue
-            const payload = trimmed.slice(5).trim()
+            if (!trimmed) continue
+
+            const payload = trimmed.startsWith('data:') ? trimmed.slice(5).trim() : trimmed
             if (payload === '[DONE]') continue
+
             try {
               const json = JSON.parse(payload)
-              const delta = json.choices?.[0]?.delta?.content
+              const delta =
+                json.type === 'content'
+                  ? json.content
+                  : json.choices?.[0]?.delta?.content
               if (delta) {
                 assistantText += delta
                 setMessages((prev) => {
@@ -399,7 +407,27 @@ export default function PatientChatPage() {
                 })
               }
             } catch {
-              // ignore partial SSE JSON
+              // ignore partial JSON line
+            }
+          }
+        }
+
+        if (buffer.trim()) {
+          const payload = buffer.trim().startsWith('data:')
+            ? buffer.trim().slice(5).trim()
+            : buffer.trim()
+          if (payload && payload !== '[DONE]') {
+            try {
+              const json = JSON.parse(payload)
+              const delta =
+                json.type === 'content'
+                  ? json.content
+                  : json.choices?.[0]?.delta?.content
+              if (delta) {
+                assistantText += delta
+              }
+            } catch {
+              // ignore trailing partial JSON
             }
           }
         }
@@ -499,7 +527,7 @@ export default function PatientChatPage() {
         {messages.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center space-y-3 py-10">
             <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 flex items-center justify-center">
-              <Sparkles className="w-6 h-6 stroke-[1.5]" />
+              <MessageSquare className="w-6 h-6 stroke-[1.5]" />
             </div>
             <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
               سلام! همراه سلامت حکیم آماده گفتگوست

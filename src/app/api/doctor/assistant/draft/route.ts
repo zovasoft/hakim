@@ -81,14 +81,14 @@ Never invent test results. Always keep medical safety in mind and leave final cl
 Patient Context:
 ${contextBlock}`
 
-  if (!OPENROUTER_API_KEY) {
-    const fallbackDraft =
-      targetLanguage === 'en'
-        ? `Hello, regarding your recent update (${query}): please continue your prescribed medications as directed and monitor your symptoms closely. If you experience fever above 38°C or worsening pain, contact the clinic immediately.`
-        : targetLanguage === 'ar'
-          ? `مرحباً، بخصوص استفسارك (${query}): يرجى الاستمرار في تناول الأدوية الموصوفة ومراقبة الأعراض بدقة. في حال ارتفاع الحرارة فوق 38 درجة أو زيادة الألم، يرجى التواصل فوراً.`
-          : `سلام و وقت بخیر. در خصوص موضوع مطرح‌شده (${query})، لطفاً داروهای تجویزشده را طبق برنامه ادامه دهید و علائم خود را به‌دقت پیگیری کنید. در صورت بروز تب بالای ۳۸ درجه یا تشدید درد، حتماً فوراً اطلاع دهید.`
+  const fallbackDraft =
+    targetLanguage === 'en'
+      ? `Hello, regarding your recent update (${query}): please continue your prescribed medications as directed and monitor your symptoms closely. If you experience fever above 38°C or worsening pain, contact the clinic immediately.`
+      : targetLanguage === 'ar'
+        ? `مرحباً، بخصوص استفسارك (${query}): يرجى الاستمرار في تناول الأدوية الموصوفة ومراقبة الأعراض بدقة. في حال ارتفاع الحرارة فوق 38 درجة أو زيادة الألم، يرجى التواصل فوراً.`
+        : `سلام و وقت بخیر. در خصوص موضوع مطرح‌شده (${query})، لطفاً داروهای تجویزشده را طبق برنامه ادامه دهید و علائم خود را به‌دقت پیگیری کنید. در صورت بروز تب بالای ۳۸ درجه یا تشدید درد، حتماً فوراً اطلاع دهید.`
 
+  if (!OPENROUTER_API_KEY) {
     return NextResponse.json({
       draft: fallbackDraft,
       targetLanguage,
@@ -96,36 +96,45 @@ ${contextBlock}`
     })
   }
 
-  try {
-    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${OPENROUTER_API_KEY}`,
-        'Content-Type': 'application/json',
-        'HTTP-Referer': 'https://smartdoctor.vercel.app',
-        'X-Title': 'Hakim Clinical Assistant',
-      },
-      body: JSON.stringify({
-        model: AI_MODELS.SECONDARY_FAST,
-        max_tokens: 1024,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: query },
-        ],
-      }),
-    })
+  const modelsToTry = [AI_MODELS.SECONDARY_FAST, AI_MODELS.PRIMARY_MEDICAL]
+  for (const model of modelsToTry) {
+    try {
+      const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${OPENROUTER_API_KEY}`,
+          'Content-Type': 'application/json',
+          'HTTP-Referer': 'https://smartdoctor.vercel.app',
+          'X-Title': 'Hakim Clinical Assistant',
+        },
+        body: JSON.stringify({
+          model,
+          max_tokens: 1024,
+          messages: [
+            { role: 'user', content: `${systemPrompt}\n\nDoctor request:\n${query}` },
+          ],
+        }),
+      })
 
-    if (!response.ok) {
-      throw new Error('AI request failed')
+      if (!response.ok) {
+        const errText = await response.text().catch(() => '')
+        console.error(`[doctor/assistant/draft] ${model} failed (${response.status}):`, errText)
+        continue
+      }
+
+      const data = await response.json()
+      const draft = data.choices?.[0]?.message?.content?.trim() || ''
+      if (draft) {
+        return NextResponse.json({ draft, targetLanguage })
+      }
+    } catch (err) {
+      console.error(`[doctor/assistant/draft] ${model} error:`, err)
     }
-
-    const data = await response.json()
-    const draft = data.choices?.[0]?.message?.content?.trim() || ''
-    return NextResponse.json({ draft, targetLanguage })
-  } catch {
-    return NextResponse.json(
-      { error: 'سرویس هوش مصنوعی موقتاً در دسترس نیست' },
-      { status: 502 },
-    )
   }
+
+  return NextResponse.json({
+    draft: fallbackDraft,
+    targetLanguage,
+    fallback: true,
+  })
 }

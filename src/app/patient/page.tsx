@@ -8,7 +8,7 @@ import {
   HeartHandshake,
   HeartPulse,
   ShieldAlert,
-  Sparkles,
+  ClipboardCheck,
   Stethoscope,
 } from 'lucide-react'
 import { useUser } from '@/context/user-context'
@@ -295,7 +295,7 @@ export default function PatientTodayHubPage() {
       <section className="rounded-3xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#0f0f0f] p-5 sm:p-6 space-y-6">
         <div className="space-y-1">
           <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-            <Sparkles className="w-5 h-5 stroke-[1.75] text-emerald-600" />
+            <ClipboardCheck className="w-5 h-5 stroke-[1.75] text-emerald-600" />
             <span>{copy.hub.checkInTitle}</span>
           </h2>
           <p className="text-sm text-slate-500 dark:text-slate-400">
