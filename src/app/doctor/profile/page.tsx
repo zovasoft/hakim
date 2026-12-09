@@ -72,7 +72,10 @@ export default function DoctorProfilePage() {
     setLoading(true)
     try {
       const res = await fetch('/api/doctor/profile')
-      if (!res.ok) throw new Error('Failed')
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}))
+        throw new Error(errData?.error || `خطای سرور (${res.status})`)
+      }
       const data = await res.json()
       const p = data.profile
       if (p) {
@@ -92,8 +95,11 @@ export default function DoctorProfilePage() {
         }
       }
       setLocations(Array.isArray(data.locations) ? data.locations : [])
-    } catch {
-      toast({ variant: 'destructive', description: 'خطا در بارگذاری اطلاعات پروفایل' })
+    } catch (err) {
+      toast({
+        variant: 'destructive',
+        description: err instanceof Error ? err.message : 'خطا در بارگذاری اطلاعات پروفایل',
+      })
     } finally {
       setLoading(false)
     }
@@ -132,11 +138,17 @@ export default function DoctorProfilePage() {
           workingLanguages,
         }),
       })
-      if (!res.ok) throw new Error('Failed')
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}))
+        throw new Error(errData?.error || `خطای سرور (${res.status})`)
+      }
       await refreshUser()
       toast({ description: 'اطلاعات هویتی و تخصصی پزشک ذخیره شد' })
-    } catch {
-      toast({ variant: 'destructive', description: 'خطا در ذخیره اطلاعات پروفایل' })
+    } catch (err) {
+      toast({
+        variant: 'destructive',
+        description: err instanceof Error ? err.message : 'خطا در ذخیره اطلاعات پروفایل',
+      })
     } finally {
       setSavingProfile(false)
     }
@@ -159,10 +171,16 @@ export default function DoctorProfilePage() {
           },
         }),
       })
-      if (!res.ok) throw new Error('Failed')
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}))
+        throw new Error(errData?.error || `خطای سرور (${res.status})`)
+      }
       toast({ description: 'تنظیمات اطلاع‌رسانی ذخیره شد' })
-    } catch {
-      toast({ variant: 'destructive', description: 'خطا در ذخیره تنظیمات اطلاع‌رسانی' })
+    } catch (err) {
+      toast({
+        variant: 'destructive',
+        description: err instanceof Error ? err.message : 'خطا در ذخیره تنظیمات اطلاع‌رسانی',
+      })
     } finally {
       setSavingAlerts(false)
     }
@@ -203,15 +221,21 @@ export default function DoctorProfilePage() {
         }),
       })
 
-      if (!res.ok) throw new Error('Failed')
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}))
+        throw new Error(errData?.error || `خطای سرور (${res.status})`)
+      }
 
       toast({
         description: editingLocationId ? 'محل کار به‌روزرسانی شد' : 'محل کار جدید اضافه شد',
       })
       resetLocationForm()
       await loadDoctorProfile()
-    } catch {
-      toast({ variant: 'destructive', description: 'خطا در ذخیره محل کار' })
+    } catch (err) {
+      toast({
+        variant: 'destructive',
+        description: err instanceof Error ? err.message : 'خطا در ذخیره محل کار',
+      })
     } finally {
       setSavingLocation(false)
     }
@@ -220,12 +244,18 @@ export default function DoctorProfilePage() {
   const handleDeleteLocation = async (id: string) => {
     try {
       const res = await fetch(`/api/doctor/locations/${id}`, { method: 'DELETE' })
-      if (!res.ok) throw new Error('Failed')
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}))
+        throw new Error(errData?.error || `خطای سرور (${res.status})`)
+      }
       toast({ description: 'محل کار حذف شد' })
       if (editingLocationId === id) resetLocationForm()
       await loadDoctorProfile()
-    } catch {
-      toast({ variant: 'destructive', description: 'خطا در حذف محل کار' })
+    } catch (err) {
+      toast({
+        variant: 'destructive',
+        description: err instanceof Error ? err.message : 'خطا در حذف محل کار',
+      })
     }
   }
 

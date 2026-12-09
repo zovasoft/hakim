@@ -131,14 +131,20 @@ export function DoctorShell({ children }: { children: React.ReactNode }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ doctorLiveStatus: nextStatus }),
       })
-      if (!res.ok) throw new Error('Failed')
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}))
+        throw new Error(errData?.error || `خطای سرور (${res.status})`)
+      }
       window.dispatchEvent(
         new CustomEvent<DoctorLiveStatus>('doctor-status-updated', { detail: nextStatus }),
       )
       toast({ description: copy.status.updated })
-    } catch {
+    } catch (err) {
       setLiveStatus(prev)
-      toast({ variant: 'destructive', description: copy.status.updateError })
+      toast({
+        variant: 'destructive',
+        description: err instanceof Error ? err.message : copy.status.updateError,
+      })
     } finally {
       setUpdatingStatus(false)
     }

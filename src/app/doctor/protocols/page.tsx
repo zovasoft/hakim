@@ -136,13 +136,18 @@ export default function DoctorProtocolsPage() {
     setLoading(true)
     try {
       const res = await fetch('/api/doctor/protocols')
-      if (res.ok) {
-        const data = await res.json()
-        setProtocols(Array.isArray(data.protocols) ? data.protocols : [])
-        setPatients(Array.isArray(data.patients) ? data.patients : [])
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}))
+        throw new Error(errData?.error || `خطای سرور (${res.status})`)
       }
-    } catch {
-      toast({ variant: 'destructive', description: 'خطا در دریافت پروتکل‌های مراقبتی' })
+      const data = await res.json()
+      setProtocols(Array.isArray(data.protocols) ? data.protocols : [])
+      setPatients(Array.isArray(data.patients) ? data.patients : [])
+    } catch (err) {
+      toast({
+        variant: 'destructive',
+        description: err instanceof Error ? err.message : 'خطا در دریافت پروتکل‌های مراقبتی',
+      })
     } finally {
       setLoading(false)
     }
@@ -239,15 +244,21 @@ export default function DoctorProtocolsPage() {
         }),
       })
 
-      if (!res.ok) throw new Error('Failed')
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}))
+        throw new Error(errData?.error || `خطای سرور (${res.status})`)
+      }
 
       toast({
         description: editingId ? 'پروتکل مراقبتی به‌روزرسانی شد' : 'پروتکل مراقبتی جدید ایجاد شد',
       })
       setEditorOpen(false)
       await loadProtocols()
-    } catch {
-      toast({ variant: 'destructive', description: 'خطا در ذخیره پروتکل' })
+    } catch (err) {
+      toast({
+        variant: 'destructive',
+        description: err instanceof Error ? err.message : 'خطا در ذخیره پروتکل',
+      })
     } finally {
       setSaving(false)
     }

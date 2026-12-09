@@ -146,14 +146,17 @@ export default function DoctorAssistantPage() {
           tone: draftTone,
         }),
       })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data?.error || 'Failed')
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data?.error || `خطای سرور (${res.status})`)
       setDraftResponse(data.draft || '')
       if (data.notice) {
         toast({ description: data.notice })
       }
-    } catch {
-      toast({ variant: 'destructive', description: 'خطا در تولید پیش‌نویس پاسخ' })
+    } catch (err) {
+      toast({
+        variant: 'destructive',
+        description: err instanceof Error ? err.message : 'خطا در تولید پیش‌نویس پاسخ',
+      })
     } finally {
       setGeneratingDraft(false)
     }
@@ -243,8 +246,8 @@ export default function DoctorAssistantPage() {
           saveToRecord,
         }),
       })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data?.error || 'Failed')
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data?.error || `خطای سرور (${res.status})`)
 
       setTranslatedText(data.translatedText || '')
       if (saveToRecord && data.savedNoteId) {
@@ -252,8 +255,11 @@ export default function DoctorAssistantPage() {
       } else if (data.notice) {
         toast({ description: data.notice })
       }
-    } catch {
-      toast({ variant: 'destructive', description: 'خطا در ترجمه بالینی' })
+    } catch (err) {
+      toast({
+        variant: 'destructive',
+        description: err instanceof Error ? err.message : 'خطا در ترجمه بالینی',
+      })
     } finally {
       setTranslating(false)
       setSavingTranslation(false)

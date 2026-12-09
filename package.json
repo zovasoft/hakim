@@ -4,8 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "prisma generate --schema=src/prisma/schema.prisma && prisma db push --schema=src/prisma/schema.prisma --accept-data-loss && next build",
-    "start": "prisma db push --schema=src/prisma/schema.prisma --accept-data-loss && next start",
+    "build": "prisma generate --schema=src/prisma/schema.prisma && node scripts/prisma-push.mjs && next build",
+    "start": "node scripts/prisma-push.mjs && next start",
     "postinstall": "prisma generate --schema=src/prisma/schema.prisma",
     "lint": "eslint ."
   },

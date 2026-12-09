@@ -216,7 +216,10 @@ export default function DoctorPatientsPage() {
           surgeryDate: surgeryDate || undefined,
         }),
       })
-      if (!res.ok) throw new Error('Failed to create patient')
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}))
+        throw new Error(errData?.error || `خطای سرور (${res.status})`)
+      }
       const created = await res.json()
 
       const inviteUrl =
@@ -237,15 +240,17 @@ export default function DoctorPatientsPage() {
       })
 
       await loadData()
-    } catch {
+    } catch (err) {
       toast({
         variant: 'destructive',
         description:
-          language === 'en'
-            ? 'Failed to create patient record'
-            : language === 'ar'
-              ? 'فشل إنشاء ملف المريض'
-              : 'خطا در ثبت پرونده بیمار',
+          err instanceof Error
+            ? err.message
+            : language === 'en'
+              ? 'Failed to create patient record'
+              : language === 'ar'
+                ? 'فشل إنشاء ملف المريض'
+                : 'خطا در ثبت پرونده بیمار',
       })
     } finally {
       setSubmitting(false)

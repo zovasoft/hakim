@@ -1,8 +1,14 @@
 import crypto from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
+import { cookies } from 'next/headers'
 import { z } from 'zod'
 import prisma from '@/lib/prisma'
-import { getSession } from '@/lib/auth'
+import {
+  encrypt,
+  getSession,
+  getSessionCookieOptions,
+  getSessionDurationSeconds,
+} from '@/lib/auth'
 import { isRole } from '@/lib/roles'
 
 const onboardingSchema = z.object({
@@ -104,6 +110,24 @@ export async function POST(request: NextRequest) {
           })
         }
       }
+
+      const rememberMe = Boolean(session.rememberMe)
+      const maxAge = getSessionDurationSeconds(rememberMe)
+      const expires = new Date(Date.now() + maxAge * 1000)
+      const refreshedToken = await encrypt(
+        {
+          userId,
+          username: session.username,
+          role: 'DOCTOR',
+          expires,
+        },
+        rememberMe,
+      )
+      const cookieStore = await cookies()
+      cookieStore.set('session', refreshedToken, {
+        ...getSessionCookieOptions(rememberMe),
+        expires,
+      })
 
       return NextResponse.json({
         ok: true,
