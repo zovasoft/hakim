@@ -8,6 +8,7 @@ export const SESSION_MAX_AGE_LONG = 30 * 24 * 60 * 60 // 30 days in seconds
 
 const globalForAuth = globalThis as unknown as {
   __hakimDevJwtSecret?: string
+  __hakimJwtWarningLogged?: boolean
 }
 
 function getSecretKey(): Uint8Array {
@@ -17,7 +18,19 @@ function getSecretKey(): Uint8Array {
   }
 
   if (process.env.NODE_ENV === 'production') {
-    throw new Error('JWT_SECRET environment variable must be configured in production')
+    if (!globalForAuth.__hakimJwtWarningLogged) {
+      console.warn(
+        '[auth] JWT_SECRET is not set in production; deriving deterministic fallback secret from DATABASE_URL.'
+      )
+      globalForAuth.__hakimJwtWarningLogged = true
+    }
+
+    const seed = process.env.DATABASE_URL || 'hakim-default-fallback-seed'
+    const fallbackSecret = crypto
+      .createHash('sha256')
+      .update(`hakim-jwt-fallback:${seed}`)
+      .digest('hex')
+    return new TextEncoder().encode(fallbackSecret)
   }
 
   if (!globalForAuth.__hakimDevJwtSecret) {

@@ -72,46 +72,50 @@ export async function POST(request: NextRequest) {
 
     const hashedPassword = await bcrypt.hash(password, 10)
 
-    const user = await prisma.user.create({
-      data: {
-        username,
-        password: hashedPassword,
-      },
-    })
-
-    await prisma.profile.create({
-      data: {
-        userId: user.id,
-        role: 'PATIENT',
-        language: 'fa',
-        communicationTone: 'FRIENDLY',
-        onboardingCompleted: false,
-        ...(resolvedDoctorId ? { referralSource: 'DOCTOR_INVITE' } : {}),
-      },
-    })
-
-    if (resolvedDoctorId) {
-      await prisma.patient.create({
-        data: {
-          userId: user.id,
-          doctorId: resolvedDoctorId,
-          doctors: {
-            create: { doctorId: resolvedDoctorId },
-          },
-          fullName: username,
-          nationalId: '',
-        },
-      })
-    }
-
     const role = 'PATIENT'
     const maxAge = getSessionDurationSeconds(false)
     const expires = new Date(Date.now() + maxAge * 1000)
 
-    const session = await encrypt(
-      { userId: user.id, username: user.username, role, expires },
-      false
-    )
+    const { user, session } = await prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          username,
+          password: hashedPassword,
+        },
+      })
+
+      await tx.profile.create({
+        data: {
+          userId: user.id,
+          role,
+          language: 'fa',
+          communicationTone: 'FRIENDLY',
+          onboardingCompleted: false,
+          ...(resolvedDoctorId ? { referralSource: 'DOCTOR_INVITE' } : {}),
+        },
+      })
+
+      if (resolvedDoctorId) {
+        await tx.patient.create({
+          data: {
+            userId: user.id,
+            doctorId: resolvedDoctorId,
+            doctors: {
+              create: { doctorId: resolvedDoctorId },
+            },
+            fullName: username,
+            nationalId: '',
+          },
+        })
+      }
+
+      const session = await encrypt(
+        { userId: user.id, username: user.username, role, expires },
+        false
+      )
+
+      return { user, session }
+    })
 
     const cookieStore = await cookies()
     cookieStore.set('session', session, {
@@ -130,10 +134,11 @@ export async function POST(request: NextRequest) {
         onboardingCompleted: false,
       },
     })
-  } catch (error) {
-    console.error('Registration error:', error)
+  } catch (err) {
+    console.error('[register]', err)
+    const message = err instanceof Error ? err.message : 'خطایی در ثبت‌نام رخ داد'
     return NextResponse.json(
-      { error: 'خطایی در ثبت‌نام رخ داد' },
+      { error: 'خطایی در ثبت‌نام رخ داد', details: message },
       { status: 500 }
     )
   }
