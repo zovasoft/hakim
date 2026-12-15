@@ -19,6 +19,7 @@ import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
+import { apiFetch } from '@/lib/api'
 
 interface DoctorProfile {
   id: string
@@ -57,7 +58,7 @@ export default function SponsorshipPage() {
   const loadDoctors = useCallback(async () => {
     setLoading(true)
     try {
-      const res = await fetch('/api/admin/doctors')
+      const res = await apiFetch('/api/admin/doctors')
       if (res.ok) {
         const data: DoctorProfile[] = await res.json()
         setDoctors(data)
@@ -92,7 +93,7 @@ export default function SponsorshipPage() {
     if (!state) return
     setSavingId(doctorId)
     try {
-      const res = await fetch(`/api/admin/sponsorship/${doctorId}`, {
+      const res = await apiFetch(`/api/admin/sponsorship/${doctorId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

@@ -28,6 +28,7 @@ import {
   Utensils,
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
+import { apiFetch } from '@/lib/api'
 
 interface DoctorInfo {
   userId: string
@@ -107,10 +108,10 @@ export default function PatientDashboardPage() {
     ;(async () => {
       try {
         const [meRes, guideRes, planRes, labRes] = await Promise.all([
-          fetch('/api/patient/me'),
-          fetch('/api/surgery-guides'),
-          fetch('/api/diet-plans'),
-          fetch('/api/lab-tests'),
+          apiFetch('/api/patient/me'),
+          apiFetch('/api/surgery-guides'),
+          apiFetch('/api/diet-plans'),
+          apiFetch('/api/lab-tests'),
         ])
         if (meRes.ok) {
           const me = await meRes.json()

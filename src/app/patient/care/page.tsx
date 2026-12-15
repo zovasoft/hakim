@@ -19,6 +19,7 @@ import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
 import { patientTranslations } from '@/lib/patient-i18n'
 import { formatRelativeTimestamp } from '@/lib/doctor-i18n'
+import { apiFetch } from '@/lib/api'
 
 interface CareSyncPayload {
   connected: boolean
@@ -87,7 +88,7 @@ export default function PatientCarePage() {
 
   const loadCareSync = useCallback(async () => {
     try {
-      const res = await fetch('/api/patient/care-sync')
+      const res = await apiFetch('/api/patient/care-sync')
       if (res.ok) {
         const json: CareSyncPayload = await res.json()
         setData(json)
@@ -110,7 +111,7 @@ export default function PatientCarePage() {
 
     setConnecting(true)
     try {
-      const res = await fetch('/api/patient/privacy', {
+      const res = await apiFetch('/api/patient/privacy', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ inviteToken: token }),
@@ -137,7 +138,7 @@ export default function PatientCarePage() {
   ) => {
     setBusyTaskId(taskId)
     try {
-      const res = await fetch('/api/patient/care-tasks', {
+      const res = await apiFetch('/api/patient/care-tasks', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ taskId, action, snoozeHours: 4 }),
@@ -163,7 +164,7 @@ export default function PatientCarePage() {
     })
 
     try {
-      const res = await fetch('/api/patient/privacy', {
+      const res = await apiFetch('/api/patient/privacy', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ [key]: value }),

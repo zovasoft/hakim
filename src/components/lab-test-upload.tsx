@@ -3,6 +3,7 @@
 import React, { useRef, useState } from 'react'
 import { Upload, FileImage, FileText, X, CheckCircle, Clock, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { apiFetch } from '@/lib/api'
 
 export interface LabTestResult {
   id: string
@@ -65,7 +66,7 @@ export function LabTestUpload({ patientId, onUploadComplete }: LabTestUploadProp
         setProgress((p) => Math.min(p + 5, 85))
       }, 800)
 
-      const res = await fetch('/api/lab-tests', { method: 'POST', body: formData })
+      const res = await apiFetch('/api/lab-tests', { method: 'POST', body: formData })
       clearInterval(interval)
       setProgress(100)
 

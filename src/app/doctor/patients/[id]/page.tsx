@@ -48,6 +48,7 @@ import {
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
 import { formatRelativePostOpDay, formatRelativeTimestamp } from '@/lib/doctor-i18n'
+import { apiFetch } from '@/lib/api'
 
 interface ClinicalResponse {
   patient: {
@@ -181,7 +182,7 @@ export default function PatientClinicalRecordPage() {
   const loadClinical = useCallback(async () => {
     if (!patientId) return
     try {
-      const res = await fetch(`/api/patients/${patientId}/clinical`)
+      const res = await apiFetch(`/api/patients/${patientId}/clinical`)
       if (!res.ok) {
         if (res.status === 403 || res.status === 404) {
           router.replace('/doctor/patients')
@@ -212,7 +213,7 @@ export default function PatientClinicalRecordPage() {
     if (!patientId || updatingStatus) return
     setUpdatingStatus(true)
     try {
-      const res = await fetch(`/api/patients/${patientId}/clinical`, {
+      const res = await apiFetch(`/api/patients/${patientId}/clinical`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ clinicalStatus: nextStatus }),
@@ -298,7 +299,7 @@ export default function PatientClinicalRecordPage() {
 
     setSavingNote(true)
     try {
-      const res = await fetch(`/api/patients/${patientId}/clinical`, {
+      const res = await apiFetch(`/api/patients/${patientId}/clinical`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

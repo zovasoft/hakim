@@ -3,6 +3,7 @@
 import React, { useState } from 'react'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useToast } from '@/hooks/use-toast'
+import { apiFetch } from '@/lib/api'
 
 export type ChecklistPhase = 'preOp' | 'postOp'
 
@@ -32,7 +33,7 @@ export function PatientChecklist({ guideId, phase, title, items, onChanged }: Pa
     if (pending.has(item.id)) return
     setPending((prev) => new Set(prev).add(item.id))
     try {
-      const res = await fetch(`/api/surgery-guides/${guideId}/tasks`, {
+      const res = await apiFetch(`/api/surgery-guides/${guideId}/tasks`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ phase, itemId: item.id, completed }),

@@ -11,6 +11,7 @@ import { useTheme } from 'next-themes'
 import { LabTestUpload, type LabTestResult } from '@/components/lab-test-upload'
 import { LabTrends } from '@/components/lab-trends'
 import { BrandLogo } from '@/components/brand-logo'
+import { apiFetch } from '@/lib/api'
 
 export default function PatientLabTestsPage() {
   const { theme, setTheme } = useTheme()
@@ -39,7 +40,7 @@ export default function PatientLabTestsPage() {
     if (patientId) return
     ;(async () => {
       try {
-        const res = await fetch('/api/patient/me')
+        const res = await apiFetch('/api/patient/me')
         if (res.ok) {
           const data = await res.json()
           if (data.patient?.id) setPatientId(data.patient.id)
@@ -58,7 +59,7 @@ export default function PatientLabTestsPage() {
   const fetchResults = async () => {
     setLoading(true)
     try {
-      const res = await fetch(`/api/lab-tests?patientId=${patientId}`)
+      const res = await apiFetch(`/api/lab-tests?patientId=${patientId}`)
       if (res.ok) {
         const data = await res.json()
         setResults(data)

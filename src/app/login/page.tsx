@@ -17,6 +17,7 @@ import { BrandLogo } from '@/components/brand-logo'
 import { useUser } from '@/context/user-context'
 import { publicTranslations } from '@/lib/public-i18n'
 import { getPostAuthRedirectPath } from '@/lib/routes'
+import { apiFetch, setAuthToken } from '@/lib/api'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -74,7 +75,7 @@ export default function LoginPage() {
     setIsLoading(true)
 
     try {
-      const response = await fetch('/api/auth/login', {
+      const response = await apiFetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -93,6 +94,10 @@ export default function LoginPage() {
             : data.error || copy.login.invalidCredentials
         )
         return
+      }
+
+      if (data.token) {
+        setAuthToken(data.token)
       }
 
       toast({
@@ -127,7 +132,7 @@ export default function LoginPage() {
     setOtpLoading(true)
 
     try {
-      const res = await fetch('/api/auth/forgot-password', {
+      const res = await apiFetch('/api/auth/forgot-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ identifier: otpIdentifier }),
@@ -154,7 +159,7 @@ export default function LoginPage() {
     setOtpLoading(true)
 
     try {
-      const res = await fetch('/api/auth/reset-password', {
+      const res = await apiFetch('/api/auth/reset-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

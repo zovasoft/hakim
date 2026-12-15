@@ -26,6 +26,7 @@ import { cn } from '@/lib/utils'
 import { getPostAuthRedirectPath } from '@/lib/routes'
 import { normalizeRole } from '@/lib/roles'
 import { doctorTranslations, type DoctorLiveStatus } from '@/lib/doctor-i18n'
+import { apiFetch } from '@/lib/api'
 
 const STATUS_META: Record<
   DoctorLiveStatus,
@@ -90,7 +91,7 @@ export function DoctorShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!user) return
     let active = true
-    fetch('/api/doctor/status')
+    apiFetch('/api/doctor/status')
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (active && data?.doctorLiveStatus) {
@@ -126,7 +127,7 @@ export function DoctorShell({ children }: { children: React.ReactNode }) {
     setLiveStatus(nextStatus)
     setUpdatingStatus(true)
     try {
-      const res = await fetch('/api/doctor/status', {
+      const res = await apiFetch('/api/doctor/status', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ doctorLiveStatus: nextStatus }),

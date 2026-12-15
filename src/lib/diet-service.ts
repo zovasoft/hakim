@@ -1,5 +1,6 @@
 
 import { DietPhase } from './diet-generator'
+import { apiFetch } from '@/lib/api'
 
 export async function generateDietPlanAI(formData: any): Promise<{ preOp: DietPhase | null, postOp: DietPhase | null }> {
   try {
@@ -52,7 +53,7 @@ export async function generateDietPlanAI(formData: any): Promise<{ preOp: DietPh
 لطفاً خروجی را دقیقاً در فرمت JSON خواسته شده تولید کن.
 نکته مهم: اگر بیمار روزهای قبل از عمل دارد، حتماً آنها را در ابتدای آرایه days با عنوان "روز X قبل از عمل" بیاور.`
 
-    const response = await fetch('/api/chat', {
+    const response = await apiFetch('/api/chat', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

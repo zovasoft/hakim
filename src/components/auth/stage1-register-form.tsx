@@ -18,6 +18,7 @@ import { BrandLogo } from '@/components/brand-logo'
 import { useUser } from '@/context/user-context'
 import { publicTranslations } from '@/lib/public-i18n'
 import { getPostAuthRedirectPath } from '@/lib/routes'
+import { apiFetch, setAuthToken } from '@/lib/api'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -110,7 +111,7 @@ export function Stage1RegisterForm({
 
     setIsLoading(true)
     try {
-      const response = await fetch('/api/auth/register', {
+      const response = await apiFetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -125,6 +126,10 @@ export function Stage1RegisterForm({
       if (!response.ok) {
         setServerError(data.error || 'خطایی در ثبت‌نام رخ داد')
         return
+      }
+
+      if (data.token) {
+        setAuthToken(data.token)
       }
 
       toast({

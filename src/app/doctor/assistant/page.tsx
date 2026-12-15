@@ -30,6 +30,7 @@ import {
 } from '@/components/ui/select'
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
+import { apiFetch } from '@/lib/api'
 
 interface PatientOption {
   id: string
@@ -93,7 +94,7 @@ export default function DoctorAssistantPage() {
 
   const loadPatients = useCallback(async () => {
     try {
-      const res = await fetch('/api/patients')
+      const res = await apiFetch('/api/patients')
       if (res.ok) {
         const data = await res.json()
         setPatients(Array.isArray(data) ? data : [])
@@ -106,7 +107,7 @@ export default function DoctorAssistantPage() {
   const loadReviewQueue = useCallback(async () => {
     setLoadingQueue(true)
     try {
-      const res = await fetch('/api/doctor/assistant/review-queue')
+      const res = await apiFetch('/api/doctor/assistant/review-queue')
       if (res.ok) {
         const data = await res.json()
         setReviewItems(Array.isArray(data.items) ? data.items : [])
@@ -136,7 +137,7 @@ export default function DoctorAssistantPage() {
     if (!draftQuery.trim() || generatingDraft) return
     setGeneratingDraft(true)
     try {
-      const res = await fetch('/api/doctor/assistant/draft', {
+      const res = await apiFetch('/api/doctor/assistant/draft', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -171,7 +172,7 @@ export default function DoctorAssistantPage() {
 
     setSendingDraft(true)
     try {
-      const res = await fetch(`/api/patients/${draftPatientId}/clinical`, {
+      const res = await apiFetch(`/api/patients/${draftPatientId}/clinical`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -198,7 +199,7 @@ export default function DoctorAssistantPage() {
     const key = `${item.kind}-${item.id}`
     setProcessingReviewKey(key)
     try {
-      const res = await fetch('/api/doctor/assistant/review-queue', {
+      const res = await apiFetch('/api/doctor/assistant/review-queue', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -235,7 +236,7 @@ export default function DoctorAssistantPage() {
     else setTranslating(true)
 
     try {
-      const res = await fetch('/api/doctor/assistant/translate', {
+      const res = await apiFetch('/api/doctor/assistant/translate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

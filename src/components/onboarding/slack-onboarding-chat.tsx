@@ -21,6 +21,7 @@ import type { Language } from '@/lib/i18n'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
+import { apiFetch, setAuthToken } from '@/lib/api'
 
 const QrInvite = dynamic(() => import('@/components/qr-invite'), { ssr: false })
 
@@ -224,7 +225,7 @@ export function SlackOnboardingChat({ initialInviteToken }: { initialInviteToken
 
   // Fetch active doctors + resolve inviteToken if provided
   useEffect(() => {
-    fetch('/api/doctors/public')
+    apiFetch('/api/doctors/public')
       .then((res) => (res.ok ? res.json() : []))
       .then((list: PublicDoctor[]) => {
         if (Array.isArray(list)) setPublicDoctors(list)
@@ -232,7 +233,7 @@ export function SlackOnboardingChat({ initialInviteToken }: { initialInviteToken
       .catch(() => {})
 
     if (initialInviteToken) {
-      fetch(`/api/invite/${encodeURIComponent(initialInviteToken)}`)
+      apiFetch(`/api/invite/${encodeURIComponent(initialInviteToken)}`)
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
           if (data?.doctorName) {
@@ -334,7 +335,7 @@ export function SlackOnboardingChat({ initialInviteToken }: { initialInviteToken
     setIsSaving(true)
     setSaveError('')
     try {
-      const res = await fetch('/api/onboarding', {
+      const res = await apiFetch('/api/onboarding', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -365,6 +366,9 @@ export function SlackOnboardingChat({ initialInviteToken }: { initialInviteToken
       if (!res.ok) {
         setSaveError(data.error || 'خطا در ذخیره‌سازی اطلاعات')
         return null
+      }
+      if (data.token) {
+        setAuthToken(data.token)
       }
       setCtxLanguage(nextState.language)
       await refreshUser()
@@ -586,7 +590,7 @@ export function SlackOnboardingChat({ initialInviteToken }: { initialInviteToken
     ])
     setQaLoading(true)
     try {
-      const res = await fetch('/api/onboarding/qa', {
+      const res = await apiFetch('/api/onboarding/qa', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

@@ -21,6 +21,7 @@ import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
 import { patientTranslations } from '@/lib/patient-i18n'
 import { formatRelativePostOpDay, formatRelativeTimestamp } from '@/lib/doctor-i18n'
+import { apiFetch } from '@/lib/api'
 
 interface CareSyncData {
   connected: boolean
@@ -98,7 +99,7 @@ export default function PatientTodayHubPage() {
 
   const loadSync = useCallback(async () => {
     try {
-      const res = await fetch('/api/patient/care-sync')
+      const res = await apiFetch('/api/patient/care-sync')
       if (res.ok) {
         const json: CareSyncData = await res.json()
         setSyncData(json)
@@ -147,9 +148,9 @@ export default function PatientTodayHubPage() {
         formData.append('medicationsTaken', String(medicationsTaken))
         if (notes.trim()) formData.append('notes', notes.trim())
         formData.append('photo', photoFile)
-        res = await fetch('/api/patient/check-ins', { method: 'POST', body: formData })
+        res = await apiFetch('/api/patient/check-ins', { method: 'POST', body: formData })
       } else {
-        res = await fetch('/api/patient/check-ins', {
+        res = await apiFetch('/api/patient/check-ins', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

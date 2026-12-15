@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { useUser } from '@/context/user-context'
 import { useToast } from '@/hooks/use-toast'
+import { apiFetch } from '@/lib/api'
 
 // Common symptom shortcuts for quick selection (Requirement 8.3)
 const COMMON_SYMPTOMS = [
@@ -101,7 +102,7 @@ export function TriageWizard() {
     setStep('loading')
 
     try {
-      const res = await fetch('/api/triage', {
+      const res = await apiFetch('/api/triage', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ symptoms }),
@@ -134,7 +135,7 @@ export function TriageWizard() {
   const handleConnect = async (doctorUserId: string) => {
     setConnecting(doctorUserId)
     try {
-      const res = await fetch('/api/patients/connect', {
+      const res = await apiFetch('/api/patients/connect', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ doctorUserId }),

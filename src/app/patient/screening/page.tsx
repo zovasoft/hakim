@@ -21,6 +21,7 @@ import {
   UserRound,
 } from 'lucide-react'
 import type { ScreeningAnswers } from '@/lib/screening-rules'
+import { apiFetch } from '@/lib/api'
 
 const FAMILY_CONDITIONS = [
   { key: 'diabetes', label: 'دیابت' },
@@ -91,7 +92,7 @@ export default function ScreeningPage() {
     if (authLoading || !user || profile?.role !== 'PATIENT') return
     ;(async () => {
       try {
-        const res = await fetch('/api/patient/me')
+        const res = await apiFetch('/api/patient/me')
         if (res.ok) {
           const data = await res.json()
           setPatientId(data.patient?.id ?? null)
@@ -161,7 +162,7 @@ export default function ScreeningPage() {
   const handleCalculate = async () => {
     setSubmitting(true)
     try {
-      const res = await fetch('/api/screening', {
+      const res = await apiFetch('/api/screening', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ patientId, ...buildAnswers() }),

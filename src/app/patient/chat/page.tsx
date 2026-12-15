@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/select'
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
+import { apiFetch } from '@/lib/api'
 
 interface Message {
   role: 'user' | 'assistant'
@@ -90,7 +91,7 @@ export default function PatientChatPage() {
 
   const loadPreviousWoundPhoto = useCallback(async () => {
     try {
-      const res = await fetch('/api/patient/check-ins')
+      const res = await apiFetch('/api/patient/check-ins')
       if (!res.ok) return
       const data = await res.json()
       const checkIns = Array.isArray(data.checkIns) ? data.checkIns : []
@@ -108,7 +109,7 @@ export default function PatientChatPage() {
 
   const loadSessions = useCallback(async () => {
     try {
-      const res = await fetch('/api/chat-sessions')
+      const res = await apiFetch('/api/chat-sessions')
       if (!res.ok) return
       const data = await res.json()
       if (Array.isArray(data) && data.length > 0) {
@@ -158,7 +159,7 @@ export default function PatientChatPage() {
 
   const handleNewSession = async () => {
     try {
-      const res = await fetch('/api/chat-sessions', {
+      const res = await apiFetch('/api/chat-sessions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title: 'گفتگوی جدید', messages: [] }),
@@ -190,7 +191,7 @@ export default function PatientChatPage() {
 
   const persistMessages = async (sessionId: string, nextMessages: Message[], titleHint?: string) => {
     if (!sessionId) {
-      const createRes = await fetch('/api/chat-sessions', {
+      const createRes = await apiFetch('/api/chat-sessions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -206,7 +207,7 @@ export default function PatientChatPage() {
       return
     }
 
-    await fetch(`/api/chat-sessions/${sessionId}`, {
+    await apiFetch(`/api/chat-sessions/${sessionId}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -328,7 +329,7 @@ export default function PatientChatPage() {
 
     // Archive wound photo to DailyCheckIn so doctor sees it and future comparisons have it
     if (imageToSend && isWoundPhoto) {
-      fetch('/api/patient/check-ins', {
+      apiFetch('/api/patient/check-ins', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -347,7 +348,7 @@ export default function PatientChatPage() {
     }
 
     try {
-      const res = await fetch('/api/chat', {
+      const res = await apiFetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

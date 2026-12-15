@@ -29,6 +29,7 @@ import {
   formatRelativeTimestamp,
   type DoctorLiveStatus,
 } from '@/lib/doctor-i18n'
+import { apiFetch } from '@/lib/api'
 
 const QrInvite = dynamic(() => import('@/components/qr-invite'), { ssr: false })
 
@@ -100,7 +101,7 @@ export default function DoctorCommandPage() {
 
   useEffect(() => {
     let active = true
-    fetch('/api/doctor/dashboard')
+    apiFetch('/api/doctor/dashboard')
       .then((res) => (res.ok ? res.json() : null))
       .then((json: DashboardData | null) => {
         if (!active || !json) return
@@ -133,7 +134,7 @@ export default function DoctorCommandPage() {
     setLiveStatus(nextStatus)
     setUpdatingStatus(true)
     try {
-      const res = await fetch('/api/doctor/status', {
+      const res = await apiFetch('/api/doctor/status', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ doctorLiveStatus: nextStatus }),

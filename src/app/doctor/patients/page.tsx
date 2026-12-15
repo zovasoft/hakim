@@ -40,6 +40,7 @@ import {
   formatRelativePostOpDay,
   formatRelativeTimestamp,
 } from '@/lib/doctor-i18n'
+import { apiFetch } from '@/lib/api'
 
 interface PatientRecord {
   id: string
@@ -113,8 +114,8 @@ export default function DoctorPatientsPage() {
     setLoading(true)
     try {
       const [patientsRes, locationsRes] = await Promise.all([
-        fetch('/api/patients'),
-        fetch('/api/doctor/locations'),
+        apiFetch('/api/patients'),
+        apiFetch('/api/doctor/locations'),
       ])
       if (patientsRes.ok) {
         const data = await patientsRes.json()
@@ -205,7 +206,7 @@ export default function DoctorPatientsPage() {
 
     setSubmitting(true)
     try {
-      const res = await fetch('/api/patients', {
+      const res = await apiFetch('/api/patients', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

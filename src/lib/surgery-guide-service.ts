@@ -1,3 +1,4 @@
+import { apiFetch } from '@/lib/api'
 
 export async function generateSurgeryGuideAI(patientData: any, surgeryType: string): Promise<{ preOp: string[], postOp: string[] }> {
   const prompt = `شما یک دستیار هوشمند پزشکی هستید. بر اساس اطلاعات بیمار و نوع عمل جراحی زیر، یک راهنمای جامع شامل چک‌لیست قبل از عمل و مراقبت‌های بعد از عمل تهیه کنید.
@@ -29,7 +30,7 @@ export async function generateSurgeryGuideAI(patientData: any, surgeryType: stri
   - فقط و فقط JSON برگردانید.`;
 
   try {
-    const response = await fetch('/api/chat', {
+    const response = await apiFetch('/api/chat', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

@@ -32,6 +32,7 @@ import {
 } from '@/components/ui/select'
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
+import { apiFetch } from '@/lib/api'
 
 interface HealthInsightsResponse {
   healthProfile: {
@@ -85,7 +86,7 @@ export default function PatientHealthPage() {
 
   const loadInsights = useCallback(async () => {
     try {
-      const res = await fetch('/api/patient/health-insights')
+      const res = await apiFetch('/api/patient/health-insights')
       if (!res.ok) throw new Error('Failed')
       const json: HealthInsightsResponse = await res.json()
       setData(json)
@@ -116,7 +117,7 @@ export default function PatientHealthPage() {
     if (saving) return
     setSaving(true)
     try {
-      const res = await fetch('/api/patient/health-insights', {
+      const res = await apiFetch('/api/patient/health-insights', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

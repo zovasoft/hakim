@@ -9,6 +9,7 @@ import { PatientChecklist, type ChecklistItem, type ChecklistPhase } from '@/com
 import { useToast } from '@/hooks/use-toast'
 import { Activity, ArrowRight, CalendarDays, ClipboardList, Utensils } from 'lucide-react'
 import { DietPlan } from '@/components/diet-plan'
+import { apiFetch } from '@/lib/api'
 
 interface Guide {
   id: string
@@ -50,8 +51,8 @@ export default function PatientGuideDetailsPage() {
     ;(async () => {
       try {
         const [guideRes, dietRes] = await Promise.all([
-          fetch(`/api/surgery-guides/${params.id}`),
-          fetch('/api/diet-plans'),
+          apiFetch(`/api/surgery-guides/${params.id}`),
+          apiFetch('/api/diet-plans'),
         ])
         if (guideRes.ok) {
           setGuide(await guideRes.json())

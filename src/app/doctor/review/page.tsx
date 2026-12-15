@@ -22,6 +22,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { useTheme } from 'next-themes'
 import { LabTrends } from '@/components/lab-trends'
+import { apiFetch } from '@/lib/api'
 
 interface LabTest {
   id: string
@@ -58,7 +59,7 @@ export default function ReviewPage() {
 
   const loadPendingTests = useCallback(async () => {
     try {
-      const res = await fetch('/api/lab-tests')
+      const res = await apiFetch('/api/lab-tests')
       if (res.ok) {
         const data: LabTest[] = await res.json()
         setLabTests(data.filter(t => t.status === 'PENDING_REVIEW'))
@@ -80,7 +81,7 @@ export default function ReviewPage() {
     setPatientTests([])
     setTrendsLoading(true)
     // Load all of this patient's tests so the trend panel can group them
-    fetch(`/api/lab-tests?patientId=${test.patientId}`)
+    apiFetch(`/api/lab-tests?patientId=${test.patientId}`)
       .then((res) => (res.ok ? res.json() : []))
       .then((data: LabTest[]) => setPatientTests(data))
       .catch(() => {})
@@ -96,7 +97,7 @@ export default function ReviewPage() {
     if (!selectedTest) return
     setSubmitting(true)
     try {
-      const res = await fetch(`/api/lab-tests/${selectedTest.id}/review`, {
+      const res = await apiFetch(`/api/lab-tests/${selectedTest.id}/review`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

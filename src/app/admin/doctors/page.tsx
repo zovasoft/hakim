@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { apiFetch } from '@/lib/api'
 
 interface DoctorProfile {
   id: string
@@ -47,7 +48,7 @@ export default function AdminDoctorsPage() {
   const loadDoctors = useCallback(async () => {
     setLoading(true)
     try {
-      const res = await fetch('/api/admin/doctors')
+      const res = await apiFetch('/api/admin/doctors')
       if (res.ok) {
         const data = await res.json()
         setDoctors(data)
@@ -68,7 +69,7 @@ export default function AdminDoctorsPage() {
   const toggleActive = async (doctor: DoctorProfile) => {
     setTogglingId(doctor.id)
     try {
-      const res = await fetch(`/api/admin/doctors/${doctor.id}`, {
+      const res = await apiFetch(`/api/admin/doctors/${doctor.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ isActive: !doctor.isActive }),

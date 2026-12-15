@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react'
 import type { Language } from '@/lib/i18n'
 import type { Role } from '@/lib/roles'
+import { apiFetch, clearAuthToken } from '@/lib/api'
 
 export interface AuthUser {
   id: string
@@ -81,11 +82,11 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
   const refreshUser = async () => {
     setAuthLoading(true)
     try {
-      const response = await fetch('/api/auth/me')
+      const response = await apiFetch('/api/auth/me')
       const data = await response.json()
       if (data.user) {
         setUserState(data.user)
-        const profileRes = await fetch('/api/profile')
+        const profileRes = await apiFetch('/api/profile')
         if (profileRes.ok) {
           const profileData = await profileRes.json()
           if (profileData && (profileData.id || profileData.userId || profileData.firstName)) {
@@ -101,6 +102,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
           }
         }
       } else {
+        clearAuthToken()
         setUserState(null)
         setProfileState(null)
       }
@@ -126,7 +128,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
   const setProfile = async (newProfile: UserProfile) => {
     setProfileState(newProfile)
     try {
-      const res = await fetch('/api/profile', {
+      const res = await apiFetch('/api/profile', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newProfile),
@@ -169,11 +171,13 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
 
   const logout = async () => {
     try {
-      await fetch('/api/auth/logout', { method: 'POST' })
-      setUserState(null)
-      setProfileState(null)
+      await apiFetch('/api/auth/logout', { method: 'POST' })
     } catch (error) {
       console.error('Logout failed:', error)
+    } finally {
+      clearAuthToken()
+      setUserState(null)
+      setProfileState(null)
     }
   }
 

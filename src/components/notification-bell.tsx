@@ -15,6 +15,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useToast } from '@/hooks/use-toast'
+import { apiFetch } from '@/lib/api'
 
 interface AppNotification {
   id: string
@@ -56,7 +57,7 @@ export function NotificationBell({ dir = 'rtl' }: { dir?: 'rtl' | 'ltr' }) {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch('/api/notifications?limit=15')
+      const res = await apiFetch('/api/notifications?limit=15')
       if (res.ok) {
         const data = await res.json()
         setNotifications(data.notifications ?? [])
@@ -75,7 +76,7 @@ export function NotificationBell({ dir = 'rtl' }: { dir?: 'rtl' | 'ltr' }) {
   }, [load])
 
   const markRead = async (id: string) => {
-    const res = await fetch(`/api/notifications/${id}/read`, { method: 'PATCH' })
+    const res = await apiFetch(`/api/notifications/${id}/read`, { method: 'PATCH' })
     if (res.ok) {
       setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)))
       setUnread((prev) => Math.max(0, prev - 1))
@@ -83,7 +84,7 @@ export function NotificationBell({ dir = 'rtl' }: { dir?: 'rtl' | 'ltr' }) {
   }
 
   const markAllRead = async () => {
-    const res = await fetch('/api/notifications', { method: 'PATCH' })
+    const res = await apiFetch('/api/notifications', { method: 'PATCH' })
     if (res.ok) {
       setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))
       setUnread(0)
@@ -95,7 +96,7 @@ export function NotificationBell({ dir = 'rtl' }: { dir?: 'rtl' | 'ltr' }) {
       toast({ variant: 'destructive', title: 'خطا', description: 'عنوان یادآوری الزامی است.' })
       return
     }
-    const res = await fetch('/api/notifications', {
+    const res = await apiFetch('/api/notifications', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(reminder),

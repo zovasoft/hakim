@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Stage1RegisterForm } from '@/components/auth/stage1-register-form'
+import { apiFetch } from '@/lib/api'
 
 interface DoctorInfo {
   doctorId: string
@@ -22,7 +23,7 @@ export default function JoinPage() {
   useEffect(() => {
     async function resolveToken() {
       try {
-        const res = await fetch(`/api/invite/${params.inviteToken}`)
+        const res = await apiFetch(`/api/invite/${params.inviteToken}`)
         if (!res.ok) {
           setInvalidToken(true)
           return

@@ -31,6 +31,7 @@ import {
 import { useToast } from '@/hooks/use-toast'
 import { Badge } from '@/components/ui/badge'
 import { useTheme } from 'next-themes'
+import { apiFetch } from '@/lib/api'
 
 export default function TranslatorPage() {
   const { theme, setTheme } = useTheme()
@@ -129,7 +130,7 @@ export default function TranslatorPage() {
     setIsTranslating(true)
     setTranslation('')
     try {
-      const res = await fetch('/api/chat', {
+      const res = await apiFetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

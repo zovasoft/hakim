@@ -23,6 +23,7 @@ import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useTheme } from 'next-themes'
+import { apiFetch } from '@/lib/api'
 
 interface Message {
   role: 'user' | 'assistant'
@@ -91,7 +92,7 @@ export default function DoctorChatPage() {
 
   const loadPatients = async () => {
     try {
-      const res = await fetch('/api/patients')
+      const res = await apiFetch('/api/patients')
       if (res.ok) {
         const data = await res.json()
         setPatients(data.map((p: any) => ({
@@ -173,7 +174,7 @@ export default function DoctorChatPage() {
 علائم حیاتی اخیر: فشار خون (${selectedPatient.vitalSigns.bloodPressure})، BMI (${selectedPatient.vitalSigns.bmi})
 `
 
-      const response = await fetch('/api/chat', {
+      const response = await apiFetch('/api/chat', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

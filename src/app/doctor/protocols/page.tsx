@@ -35,6 +35,7 @@ import {
 } from '@/components/ui/select'
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
+import { apiFetch } from '@/lib/api'
 
 interface ScheduleItem {
   dayOffset: number
@@ -135,7 +136,7 @@ export default function DoctorProtocolsPage() {
   const loadProtocols = async () => {
     setLoading(true)
     try {
-      const res = await fetch('/api/doctor/protocols')
+      const res = await apiFetch('/api/doctor/protocols')
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}))
         throw new Error(errData?.error || `خطای سرور (${res.status})`)
@@ -231,7 +232,7 @@ export default function DoctorProtocolsPage() {
 
     setSaving(true)
     try {
-      const res = await fetch('/api/doctor/protocols', {
+      const res = await apiFetch('/api/doctor/protocols', {
         method: editingId ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -266,7 +267,7 @@ export default function DoctorProtocolsPage() {
 
   const handleDeleteProtocol = async (id: string) => {
     try {
-      const res = await fetch(`/api/doctor/protocols?id=${encodeURIComponent(id)}`, {
+      const res = await apiFetch(`/api/doctor/protocols?id=${encodeURIComponent(id)}`, {
         method: 'DELETE',
       })
       if (!res.ok) throw new Error('Failed')
@@ -299,7 +300,7 @@ export default function DoctorProtocolsPage() {
 
     setAssigning(true)
     try {
-      const res = await fetch('/api/doctor/protocols/assign', {
+      const res = await apiFetch('/api/doctor/protocols/assign', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

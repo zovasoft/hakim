@@ -7,6 +7,7 @@ import { Users, UserCog, MessageSquare, Activity, LogOut, ShieldCheck } from 'lu
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { BrandLogo } from '@/components/brand-logo'
+import { apiFetch } from '@/lib/api'
 
 interface Stats {
   patientCount: number
@@ -28,7 +29,7 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     if (user && (profile?.role as string) === 'ADMIN') {
-      fetch('/api/admin/stats')
+      apiFetch('/api/admin/stats')
         .then((r) => r.json())
         .then((data) => setStats(data))
         .catch(console.error)

@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/dialog'
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
+import { apiFetch } from '@/lib/api'
 
 interface RecordsResponse {
   patientId: string | null
@@ -110,7 +111,7 @@ export default function PatientRecordsPage() {
 
   const loadRecords = useCallback(async () => {
     try {
-      const res = await fetch('/api/patient/records')
+      const res = await apiFetch('/api/patient/records')
       if (res.ok) {
         const json: RecordsResponse = await res.json()
         setData(json)
@@ -137,7 +138,7 @@ export default function PatientRecordsPage() {
       formData.append('file', file)
       formData.append('patientId', data.patientId)
 
-      const res = await fetch('/api/lab-tests', {
+      const res = await apiFetch('/api/lab-tests', {
         method: 'POST',
         body: formData,
       })
@@ -156,7 +157,7 @@ export default function PatientRecordsPage() {
     setExplainLoading(true)
     setExplainData(null)
     try {
-      const res = await fetch(`/api/lab-tests/${labId}/explain`)
+      const res = await apiFetch(`/api/lab-tests/${labId}/explain`)
       if (!res.ok) throw new Error('Explain failed')
       const json: LabExplainPayload = await res.json()
       setExplainData(json)

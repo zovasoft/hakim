@@ -22,6 +22,7 @@ import { Switch } from '@/components/ui/switch'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
+import { apiFetch } from '@/lib/api'
 
 interface DoctorLocationItem {
   id: string
@@ -71,7 +72,7 @@ export default function DoctorProfilePage() {
   const loadDoctorProfile = useCallback(async () => {
     setLoading(true)
     try {
-      const res = await fetch('/api/doctor/profile')
+      const res = await apiFetch('/api/doctor/profile')
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}))
         throw new Error(errData?.error || `خطای سرور (${res.status})`)
@@ -124,7 +125,7 @@ export default function DoctorProfilePage() {
     if (savingProfile) return
     setSavingProfile(true)
     try {
-      const res = await fetch('/api/doctor/profile', {
+      const res = await apiFetch('/api/doctor/profile', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -159,7 +160,7 @@ export default function DoctorProfilePage() {
     if (savingAlerts) return
     setSavingAlerts(true)
     try {
-      const res = await fetch('/api/doctor/profile', {
+      const res = await apiFetch('/api/doctor/profile', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -211,7 +212,7 @@ export default function DoctorProfilePage() {
         : '/api/doctor/locations'
       const method = editingLocationId ? 'PATCH' : 'POST'
 
-      const res = await fetch(url, {
+      const res = await apiFetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -243,7 +244,7 @@ export default function DoctorProfilePage() {
 
   const handleDeleteLocation = async (id: string) => {
     try {
-      const res = await fetch(`/api/doctor/locations/${id}`, { method: 'DELETE' })
+      const res = await apiFetch(`/api/doctor/locations/${id}`, { method: 'DELETE' })
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}))
         throw new Error(errData?.error || `خطای سرور (${res.status})`)

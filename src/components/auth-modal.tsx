@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/hooks/use-toast'
 import { useUser } from '@/context/user-context'
+import { apiFetch, setAuthToken } from '@/lib/api'
 
 interface AuthModalProps {
   isOpen: boolean
@@ -30,7 +31,7 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
       : { username, password, confirmPassword: password }
 
     try {
-      const response = await fetch(endpoint, {
+      const response = await apiFetch(endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -42,6 +43,10 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
 
       if (!response.ok) {
         throw new Error(data.error || 'خطایی رخ داد')
+      }
+
+      if (data.token) {
+        setAuthToken(data.token)
       }
 
       toast({

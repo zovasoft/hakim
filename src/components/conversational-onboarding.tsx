@@ -14,6 +14,7 @@ import {
   Loader2,
   Heart,
 } from 'lucide-react'
+import { apiFetch } from '@/lib/api'
 
 interface OnboardingData {
   firstName: string
@@ -159,7 +160,7 @@ export function ConversationalOnboarding({
         ? 'Extract the medical specialization from the user text. Return ONLY a short, clean specialization name in the same language as input (e.g. "Cardiology", "قلب و عروق"). No extra text.'
         : 'Extract the hospital/clinic/department name from the user text. Return ONLY the name, no extra text.'
 
-    const res = await fetch('/api/chat', {
+    const res = await apiFetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -229,7 +230,7 @@ export function ConversationalOnboarding({
     }
 
     try {
-      await fetch('/api/profile', {
+      await apiFetch('/api/profile', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(profilePayload),
