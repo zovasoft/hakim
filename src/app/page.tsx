@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState } from 'react'
+import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import {
   ArrowLeft,
@@ -174,6 +175,31 @@ export default function LandingPage() {
           </p>
         </section>
       </main>
+
+      {/* Footer */}
+      <footer className="border-t border-slate-100 dark:border-white/10">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-slate-600 dark:text-slate-400">
+          <p className="text-center sm:text-start">{copy.landing.footer.copyright}</p>
+
+          <a
+            href="https://paasta.cloud/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="min-h-11 inline-flex items-center gap-3 rounded-xl px-3 py-1.5 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors"
+          >
+            <span>{copy.landing.footer.poweredBy}</span>
+            <span className="inline-flex items-center rounded-lg dark:bg-white/95 dark:px-2 dark:py-1">
+              <Image
+                src="/paasta-cloud-logo.png"
+                alt={copy.landing.footer.paastaLogoAlt}
+                width={90}
+                height={20}
+                className="h-5 w-auto object-contain shrink-0"
+              />
+            </span>
+          </a>
+        </div>
+      </footer>
 
       {/* How It Works Modal */}
       <Dialog open={howItWorksOpen} onOpenChange={setHowItWorksOpen}>

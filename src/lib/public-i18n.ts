@@ -29,6 +29,11 @@ export const publicTranslations: Record<
         title: string
         desc: string
       }[]
+      footer: {
+        copyright: string
+        poweredBy: string
+        paastaLogoAlt: string
+      }
     }
     login: {
       title: string
@@ -121,6 +126,11 @@ export const publicTranslations: Record<
           desc: 'علائم روزانه و نتایج آزمایش‌ها با نظارت پزشک بررسی می‌شود تا هیچ هشداری نادیده گرفته نشود.',
         },
       ],
+      footer: {
+        copyright: '© ۱۴۰۵ حکیم — تمامی حقوق محفوظ است.',
+        poweredBy: 'قدرت‌گرفته از پاستاکلود',
+        paastaLogoAlt: 'لوگوی پاستاکلود',
+      },
     },
     login: {
       title: 'خوش برگشتی به حکیم',
@@ -213,6 +223,11 @@ export const publicTranslations: Record<
           desc: 'تُراجع الأعراض اليومية ونتائج الفحوصات بإشراف الطبيب لضمان عدم إغفال أي تنبيه.',
         },
       ],
+      footer: {
+        copyright: '© ٢٠٢٦ حكيم — جميع الحقوق محفوظة.',
+        poweredBy: 'بدعم من باستا كلاود',
+        paastaLogoAlt: 'شعار باستا كلاود',
+      },
     },
     login: {
       title: 'أهلاً بعودتك إلى حكيم',
@@ -305,6 +320,11 @@ export const publicTranslations: Record<
           desc: 'Daily symptoms and lab results are reviewed with physician oversight so warning signs are never missed.',
         },
       ],
+      footer: {
+        copyright: '© 2026 Hakim — All rights reserved.',
+        poweredBy: 'Powered by Paasta Cloud',
+        paastaLogoAlt: 'Paasta Cloud logo',
+      },
     },
     login: {
       title: 'Welcome back to Hakim',
