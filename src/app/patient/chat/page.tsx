@@ -472,12 +472,12 @@ export default function PatientChatPage() {
           </Button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <Select
             value={tone}
             onValueChange={(v) => handleToneChange(v as 'FRIENDLY' | 'FORMAL')}
           >
-            <SelectTrigger className="min-h-11 w-40 rounded-xl text-xs">
+            <SelectTrigger className="min-h-11 w-auto flex-1 sm:flex-initial rounded-xl text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -490,7 +490,7 @@ export default function PatientChatPage() {
             value={language}
             onValueChange={(v) => setLanguage(v as 'fa' | 'ar' | 'en')}
           >
-            <SelectTrigger className="min-h-11 w-28 rounded-xl text-xs">
+            <SelectTrigger className="min-h-11 w-auto min-w-28 rounded-xl text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
